@@ -1,0 +1,189 @@
+# models.py
+from datetime import datetime, timezone
+from decimal import Decimal
+from sqlalchemy import (
+    String,
+    Numeric,
+    DateTime,
+    Text,
+    ForeignKey,
+    UniqueConstraint,
+    CheckConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from database import Base
+
+
+class Cuenta(Base):
+    __tablename__ = "cuentas"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    nombre: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    tipo: Mapped[str] = mapped_column(String(50), nullable=False)  # Ej: "Efectivo", "Billetera Virtual", "Banco"
+    saldo_actual: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+
+    # Relación 1:N -> Una cuenta tiene muchas transacciones
+    transacciones: Mapped[list["Transaccion"]] = relationship(
+        back_populates="cuenta"
+    )
+
+
+
+class Categoria(Base):
+    __tablename__ = "categorias"
+
+    __table_args__ = (
+        UniqueConstraint("nombre", name="uq_categoria_nombre"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    nombre: Mapped[str] = mapped_column(String(100), nullable=False)
+
+    # Una categoría puede clasificar muchas transacciones.
+    transacciones: Mapped[list["Transaccion"]] = relationship(
+        back_populates="categoria"
+    )
+
+    # Una categoría puede tener presupuestos en distintos meses.
+    presupuestos: Mapped[list["Presupuesto"]] = relationship(
+        back_populates="categoria"
+    )
+
+
+class Transaccion(Base):
+    __tablename__ = "transacciones"
+
+    __table_args__ = (
+        CheckConstraint(
+            "tipo IN ('INGRESO', 'EGRESO')",
+            name="check_tipo_transaccion"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+
+    fecha: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+    # El monto siempre es positivo.
+    monto: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False
+    )
+
+    motivo: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    # El tipo determina si el movimiento suma o resta saldo.
+    tipo: Mapped[str] = mapped_column(String(20), nullable=False)
+
+    cuenta_id: Mapped[int] = mapped_column(
+        ForeignKey("cuentas.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True
+    )
+
+    categoria_id: Mapped[int] = mapped_column(
+        ForeignKey("categorias.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True
+    )
+
+    cuenta: Mapped["Cuenta"] = relationship(
+        back_populates="transacciones"
+    )
+
+    categoria: Mapped["Categoria"] = relationship(
+        back_populates="transacciones"
+    )
+
+
+
+class Presupuesto(Base):
+    __tablename__ = "presupuestos"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    mes_anio: Mapped[str] = mapped_column(
+        String(7), nullable=False, index=True
+    )  # Formato estándar ISO "YYYY-MM", ej: "2026-10"
+    monto_limite: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    __table_args__ = (
+        UniqueConstraint(
+            "categoria_id",
+            "mes_anio",
+            name="uq_presupuesto_categoria_mes"
+        ),
+        CheckConstraint(
+            "monto_limite > 0",
+            name="check_presupuesto_positivo"
+        ),
+    )
+    # Clave Foránea hacia Categoría
+    categoria_id: Mapped[int] = mapped_column(
+        ForeignKey("categorias.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+    # Relación ORM
+    categoria: Mapped["Categoria"] = relationship(back_populates="presupuestos")
+
+
+class ConfiguracionIA(Base):
+    __tablename__ = "configuracion_ia"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    contexto_financiero: Mapped[str] = mapped_column(Text, nullable=False)
+
+class Transferencia(Base):
+    __tablename__ = "transferencias"
+
+    __table_args__ = (
+        CheckConstraint(
+            "monto > 0",
+            name="check_transferencia_positiva"
+        ),
+        CheckConstraint(
+            "cuenta_origen_id != cuenta_destino_id",
+            name="check_cuentas_diferentes"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+
+    fecha: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+    monto: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False
+    )
+
+    motivo: Mapped[str] = mapped_column(
+        String(255), nullable=False
+    )
+
+    cuenta_origen_id: Mapped[int] = mapped_column(
+        ForeignKey("cuentas.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True
+    )
+
+    cuenta_destino_id: Mapped[int] = mapped_column(
+        ForeignKey("cuentas.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True
+    )
+
+    cuenta_origen: Mapped["Cuenta"] = relationship(
+        foreign_keys=[cuenta_origen_id]
+    )
+
+    cuenta_destino: Mapped["Cuenta"] = relationship(
+        foreign_keys=[cuenta_destino_id]
+    )
