@@ -2,6 +2,8 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 from sqlalchemy import (
+    Boolean,
+    Integer,
     String,
     Numeric,
     DateTime,
@@ -18,6 +20,10 @@ from database import Base
 class Cuenta(Base):
     __tablename__ = "cuentas"
 
+    __table_args__ = (
+        CheckConstraint("saldo_actual >= 0", name="check_saldo_no_negativo"),
+    )
+
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     nombre: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     tipo: Mapped[str] = mapped_column(String(50), nullable=False)  # Ej: "Efectivo", "Billetera Virtual", "Banco"
@@ -27,9 +33,21 @@ class Cuenta(Base):
 
     # Relación 1:N -> Una cuenta tiene muchas transacciones
     transacciones: Mapped[list["Transaccion"]] = relationship(
-        back_populates="cuenta"
+        back_populates="cuenta",
+        passive_deletes=True,
     )
 
+    # Relaciones 1:N -> Transferencias salientes y entrantes
+    transferencias_enviadas: Mapped[list["Transferencia"]] = relationship(
+        back_populates="cuenta_origen",
+        foreign_keys="Transferencia.cuenta_origen_id",
+        passive_deletes=True,
+    )
+    transferencias_recibidas: Mapped[list["Transferencia"]] = relationship(
+        back_populates="cuenta_destino",
+        foreign_keys="Transferencia.cuenta_destino_id",
+        passive_deletes=True,
+    )
 
 
 class Categoria(Base):
@@ -44,12 +62,15 @@ class Categoria(Base):
 
     # Una categoría puede clasificar muchas transacciones.
     transacciones: Mapped[list["Transaccion"]] = relationship(
-        back_populates="categoria"
+        back_populates="categoria",
+        passive_deletes=True,
     )
 
     # Una categoría puede tener presupuestos en distintos meses.
     presupuestos: Mapped[list["Presupuesto"]] = relationship(
-        back_populates="categoria"
+        back_populates="categoria",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
 
@@ -60,6 +81,10 @@ class Transaccion(Base):
         CheckConstraint(
             "tipo IN ('INGRESO', 'EGRESO')",
             name="check_tipo_transaccion"
+        ),
+        CheckConstraint(
+            "monto > 0",
+            name="check_transaccion_positiva"
         ),
     )
 
@@ -103,7 +128,6 @@ class Transaccion(Base):
     )
 
 
-
 class Presupuesto(Base):
     __tablename__ = "presupuestos"
 
@@ -135,8 +159,49 @@ class Presupuesto(Base):
 class ConfiguracionIA(Base):
     __tablename__ = "configuracion_ia"
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    contexto_financiero: Mapped[str] = mapped_column(Text, nullable=False)
+    __table_args__ = (
+        CheckConstraint("id = 1", name="check_configuracion_ia_singleton"),
+        CheckConstraint(
+            "proveedor IN ('gemini', 'openai_compatible', 'ollama')",
+            name="check_configuracion_ia_proveedor",
+        ),
+        CheckConstraint(
+            "temperatura >= 0 AND temperatura <= 2",
+            name="check_configuracion_ia_temperatura",
+        ),
+        CheckConstraint(
+            "max_tokens >= 64 AND max_tokens <= 8192",
+            name="check_configuracion_ia_max_tokens",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    activa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    proveedor: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="gemini"
+    )
+    modelo: Mapped[str] = mapped_column(
+        String(100), nullable=False, default="gemini-2.5-flash"
+    )
+    url_base: Mapped[str | None] = mapped_column(
+        String(255), nullable=True, default=None
+    )
+    temperatura: Mapped[Decimal] = mapped_column(
+        Numeric(3, 2), nullable=False, default=Decimal("0.30")
+    )
+    max_tokens: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1024
+    )
+    contexto_financiero: Mapped[str] = mapped_column(
+        Text, nullable=False, default=""
+    )
+    actualizado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
 
 class Transferencia(Base):
     __tablename__ = "transferencias"
@@ -181,9 +246,11 @@ class Transferencia(Base):
     )
 
     cuenta_origen: Mapped["Cuenta"] = relationship(
-        foreign_keys=[cuenta_origen_id]
+        back_populates="transferencias_enviadas",
+        foreign_keys=[cuenta_origen_id],
     )
 
     cuenta_destino: Mapped["Cuenta"] = relationship(
-        foreign_keys=[cuenta_destino_id]
+        back_populates="transferencias_recibidas",
+        foreign_keys=[cuenta_destino_id],
     )

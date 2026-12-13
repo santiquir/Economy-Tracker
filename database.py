@@ -1,25 +1,40 @@
 # database.py
+import os
 from typing import Generator
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker, Session
 
-# 1. URL de conexión: creará el archivo finanzas.db en el directorio raíz del proyecto
-SQLALCHEMY_DATABASE_URL = "sqlite:///./finanzas.db"
+load_dotenv()
+
+# 1. URL de conexión: por defecto apunta a finanzas.db en el directorio raíz del proyecto
+SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./finanzas.db")
+SQLALCHEMY_ECHO = os.getenv("SQL_ECHO", "true").lower() in ("1", "true", "yes")
+
+connect_args = (
+    {"check_same_thread": False}
+    if SQLALCHEMY_DATABASE_URL.startswith("sqlite")
+    else {}
+)
 
 # 2. Motor de base de datos (Engine)
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
-    connect_args={"check_same_thread": False},  # Requerido para concurrencia en FastAPI + SQLite
-    echo=True,  # Imprime en la consola el SQL generado (útil en desarrollo para aprender y depurar)
+    connect_args=connect_args,  # Requerido para concurrencia en FastAPI + SQLite
+    echo=SQLALCHEMY_ECHO,
 )
+
 
 # 3. Activación obligatoria de Integridad Referencial (Foreign Keys) en SQLite
 @event.listens_for(Engine, "connect")
 def set_sqlite_pragma(dbapi_connection, connection_record):
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.close()
+    if SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=5000")
+        cursor.close()
+
 
 # 4. Fábrica de sesiones: cada petición HTTP pedirá una instancia nueva de esta fábrica
 SessionLocal = sessionmaker(
@@ -28,9 +43,11 @@ SessionLocal = sessionmaker(
     bind=engine,
 )
 
+
 # 5. Clase Base Declarativa (Estándar SQLAlchemy 2.0)
 class Base(DeclarativeBase):
     pass
+
 
 # 6. Dependencia para inyectar la sesión en los endpoints de FastAPI
 def get_db() -> Generator[Session, None, None]:
