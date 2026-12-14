@@ -1,6 +1,7 @@
 # schemas.py
 from datetime import datetime, timezone
 from decimal import Decimal
+import re
 from typing import Literal
 from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -501,3 +502,137 @@ class AnalisisIAResponse(BaseModel):
     @classmethod
     def asegurar_fecha_utc(cls, v: datetime) -> datetime:
         return normalizar_fecha_utc(v)
+
+
+# ==========================================
+# ESQUEMAS PARA PREFERENCIAS Y PERSONALIZACIÓN UI
+# ==========================================
+HEX_COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
+MEDIA_INTERNA_PATTERN = re.compile(
+    r"^/preferencias/media/(logo|fondo)\.(png|jpg|webp|gif)(\?v=\d+)?$"
+)
+
+
+def validar_url_media_ui(v: str | None) -> str | None:
+    """Valida rutas internas de /preferencias/media o URLs http/https seguras para CSS."""
+    if v is None:
+        return None
+    limpia = v.strip()
+    if limpia == "":
+        return None
+    if MEDIA_INTERNA_PATTERN.fullmatch(limpia):
+        return limpia
+    if any(c in limpia for c in ("'", '"', "(", ")", ";", "\\", "{", "}", " ", "\n", "\r", "\t")):
+        raise ValueError("La URL contiene caracteres no permitidos.")
+    parsed = urlparse(limpia)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError(
+            "La URL de imagen debe comenzar con http://, https:// o usar una imagen subida."
+        )
+    return limpia
+
+
+class MarcaUI(BaseModel):
+    titulo: str = Field(default="EconomyTracker", min_length=1, max_length=40)
+    subtitulo: str = Field(default="Finanzas Personales", max_length=60)
+    logo_tipo: Literal["icono", "imagen"] = "icono"
+    logo_icono: str = Field(default="₿", min_length=1, max_length=4)
+    logo_imagen_url: str | None = Field(default=None, max_length=300)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("logo_imagen_url")
+    @classmethod
+    def validar_logo_url(cls, v: str | None) -> str | None:
+        return validar_url_media_ui(v)
+
+
+class PaletaColoresUI(BaseModel):
+    bg_app: str = Field(pattern=HEX_COLOR_PATTERN)
+    bg_sidebar: str = Field(pattern=HEX_COLOR_PATTERN)
+    bg_surface: str = Field(pattern=HEX_COLOR_PATTERN)
+    bg_elevated: str = Field(pattern=HEX_COLOR_PATTERN)
+    border: str = Field(pattern=HEX_COLOR_PATTERN)
+    text_primary: str = Field(pattern=HEX_COLOR_PATTERN)
+    text_secondary: str = Field(pattern=HEX_COLOR_PATTERN)
+    accent: str = Field(pattern=HEX_COLOR_PATTERN)
+    btn_secondary_bg: str = Field(pattern=HEX_COLOR_PATTERN)
+    btn_secondary_text: str = Field(pattern=HEX_COLOR_PATTERN)
+    ingreso: str = Field(pattern=HEX_COLOR_PATTERN)
+    egreso: str = Field(pattern=HEX_COLOR_PATTERN)
+    alerta: str = Field(pattern=HEX_COLOR_PATTERN)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class EstiloUI(BaseModel):
+    fondo_imagen_url: str | None = Field(default=None, max_length=300)
+    fondo_velo_opacidad: int = Field(default=65, ge=0, le=95)
+    tarjetas_opacidad: int = Field(default=100, ge=55, le=100)
+    tarjetas_blur: int = Field(default=0, ge=0, le=24)
+    sombras: Literal["ninguna", "suave", "profunda", "glow"] = "suave"
+    radio_bordes: int = Field(default=12, ge=0, le=24)
+    fuente: Literal["moderna", "tecnologica", "editorial", "geometrica"] = "moderna"
+    tamano_fuente: int = Field(default=14, ge=12, le=17)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("fondo_imagen_url")
+    @classmethod
+    def validar_fondo_url(cls, v: str | None) -> str | None:
+        return validar_url_media_ui(v)
+
+
+class UtilidadesUI(BaseModel):
+    moneda: Literal["ARS", "USD", "EUR"] = "ARS"
+    modo_privacidad: bool = False
+    atajos_teclado: bool = True
+    cuenta_predeterminada_id: int | None = Field(default=None, ge=1)
+    categoria_predeterminada_id: int | None = Field(default=None, ge=1)
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class PreferenciasUI(BaseModel):
+    preset: Literal["moderno", "tecnologico", "minimalista", "personalizado"] = "moderno"
+    modo: Literal["dark", "light"] = "dark"
+    marca: MarcaUI
+    colores_oscuro: PaletaColoresUI
+    colores_claro: PaletaColoresUI
+    estilo: EstiloUI
+    utilidades: UtilidadesUI
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class PreferenciasUIUpdate(BaseModel):
+    preset: Literal["moderno", "tecnologico", "minimalista", "personalizado"] | None = None
+    modo: Literal["dark", "light"] | None = None
+    marca: dict | None = None
+    colores_oscuro: dict | None = None
+    colores_claro: dict | None = None
+    estilo: dict | None = None
+    utilidades: dict | None = None
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @model_validator(mode="after")
+    def validar_campos(self):
+        if not self.model_fields_set:
+            raise ValueError("Debe enviar al menos un campo para actualizar.")
+        for campo in self.model_fields_set:
+            if getattr(self, campo) is None:
+                raise ValueError(f"El campo '{campo}' no puede ser nulo.")
+        return self
+
+
+class ImagenSubidaRequest(BaseModel):
+    destino: Literal["logo", "fondo"]
+    contenido_base64: str = Field(min_length=16, max_length=7_500_000)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class ImagenSubidaResponse(BaseModel):
+    destino: Literal["logo", "fondo"]
+    url: str

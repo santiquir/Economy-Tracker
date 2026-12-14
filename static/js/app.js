@@ -1,0 +1,642 @@
+// static/js/app.js
+import { api } from "/static/js/api.js";
+import {
+  ahoraParaInputLocal,
+  escapeHtml,
+  formatearMoneda,
+  getMoneda,
+  getPrivacidad,
+  inputLocalAIsoUtc,
+  mesActualUTC,
+  setMoneda,
+} from "/static/js/format.js";
+import { aplicarPreferenciasVisuales } from "/static/js/theme.js";
+import { renderAjustes } from "/static/js/views/ajustes.js";
+import { renderCuentasCategorias } from "/static/js/views/cuentas_categorias.js";
+import { renderDashboard } from "/static/js/views/dashboard.js";
+import { renderIA } from "/static/js/views/ia.js";
+import { renderMovimientos } from "/static/js/views/movimientos.js";
+import { renderPresupuestos } from "/static/js/views/presupuestos.js";
+
+const CATEGORIAS_SUGERIDAS = [
+  "Supermercado",
+  "Vivienda",
+  "Transporte",
+  "Servicios",
+  "Salud",
+  "Ocio",
+  "Educación",
+  "Sueldo",
+  "Otros",
+];
+
+const TITULOS_VISTAS = {
+  dashboard: "Dashboard",
+  movimientos: "Movimientos",
+  cuentas: "Cuentas y Categorías",
+  presupuestos: "Presupuestos",
+  ia: "Asistente IA",
+  ajustes: "Ajustes",
+};
+
+const RENDERERS_VISTAS = {
+  dashboard: renderDashboard,
+  movimientos: renderMovimientos,
+  cuentas: renderCuentasCategorias,
+  presupuestos: renderPresupuestos,
+  ia: renderIA,
+  ajustes: renderAjustes,
+};
+
+const ATAJOS_VISTAS = ["dashboard", "movimientos", "cuentas", "presupuestos", "ia", "ajustes"];
+
+const state = {
+  vistaActual: "dashboard",
+  ajustesTab: "apariencia",
+  mesSeleccionado: mesActualUTC(),
+  cuentas: [],
+  categorias: [],
+  estadoIA: null,
+  historialIA: [],
+  preferencias: null,
+  pendienteAnalisisDesdeDashboard: false,
+};
+
+const dom = {
+  viewContainer: document.getElementById("view-container"),
+  viewTitle: document.getElementById("view-title"),
+  globalMonth: document.getElementById("global-month"),
+  globalCurrency: document.getElementById("global-currency"),
+  sidebarCollapseBtn: document.getElementById("sidebar-collapse-btn"),
+  privacyToggle: document.getElementById("privacy-toggle"),
+  privacyIcon: document.getElementById("privacy-icon"),
+  themeToggle: document.getElementById("theme-toggle"),
+  themeIcon: document.getElementById("theme-icon"),
+  settingsQuickBtn: document.getElementById("settings-quick-btn"),
+  btnNuevoMovimiento: document.getElementById("btn-nuevo-movimiento"),
+  modalBackdrop: document.getElementById("modal-backdrop"),
+  modalTitle: document.getElementById("modal-title"),
+  modalBody: document.getElementById("modal-body"),
+  modalClose: document.getElementById("modal-close"),
+  toastContainer: document.getElementById("toast-container"),
+  healthDot: document.getElementById("health-dot"),
+  healthText: document.getElementById("health-text"),
+  sidebarIaDot: document.getElementById("sidebar-ia-dot"),
+};
+
+function toast(mensaje, tipo = "info") {
+  const el = document.createElement("div");
+  el.className = `toast toast-${tipo}`;
+  el.textContent = mensaje;
+  dom.toastContainer.appendChild(el);
+  setTimeout(() => {
+    el.remove();
+  }, 4500);
+}
+
+function openModal({ title, html, onMount }) {
+  dom.modalTitle.textContent = title;
+  dom.modalBody.innerHTML = html;
+  dom.modalBackdrop.classList.remove("hidden");
+  if (typeof onMount === "function") {
+    onMount(dom.modalBody);
+  }
+}
+
+function closeModal() {
+  dom.modalBackdrop.classList.add("hidden");
+  dom.modalBody.innerHTML = "";
+}
+
+function aplicarEstadoSidebar(colapsada) {
+  document.body.classList.toggle("sidebar-collapsed", colapsada);
+  const texto = colapsada ? "Expandir barra lateral (B)" : "Contraer barra lateral (B)";
+  if (dom.sidebarCollapseBtn) {
+    dom.sidebarCollapseBtn.setAttribute("aria-expanded", String(!colapsada));
+    dom.sidebarCollapseBtn.setAttribute("aria-label", texto);
+    dom.sidebarCollapseBtn.title = texto;
+    const iconSpan = dom.sidebarCollapseBtn.querySelector("span");
+    if (iconSpan) iconSpan.textContent = colapsada ? "»" : "«";
+  }
+}
+
+function alternarSidebar() {
+  const colapsada = !document.body.classList.contains("sidebar-collapsed");
+  aplicarEstadoSidebar(colapsada);
+  try {
+    localStorage.setItem("et_sidebar_collapsed", colapsada ? "1" : "0");
+  } catch {
+    // Ignorar errores de almacenamiento (modo privado o cuota)
+  }
+}
+
+function sincronizarControlesTopbar() {
+  const modo = state.preferencias?.modo || document.documentElement.getAttribute("data-theme") || "dark";
+  dom.themeIcon.textContent = modo === "dark" ? "☀️" : "🌙";
+  dom.globalCurrency.value = state.preferencias?.utilidades?.moneda || getMoneda();
+  const priv = getPrivacidad();
+  dom.privacyToggle.classList.toggle("btn-active-pill", priv);
+  dom.privacyIcon.textContent = priv ? "🙈" : "👁️";
+}
+
+function actualizarIndicadorIA() {
+  const dot = dom.sidebarIaDot;
+  const navIa = document.querySelector('#sidebar-nav .nav-item[data-view="ia"]');
+  const est = state.estadoIA;
+  const iaDesactivada =
+    !est ||
+    est.activa === false ||
+    est.habilitada_entorno === false ||
+    est.estado === "desactivada" ||
+    est.estado === "bloqueada_entorno";
+
+  document.body.classList.toggle("ia-hidden", iaDesactivada);
+  if (navIa) {
+    navIa.classList.toggle("hidden", iaDesactivada);
+  }
+
+  if (!dot) return;
+  dot.classList.remove("status-ok", "status-warn", "status-off");
+  if (!est) {
+    dot.classList.add("status-off");
+    dot.title = "Estado IA desconocido";
+    return;
+  }
+  if (est.disponible) {
+    dot.classList.add("status-ok");
+    dot.title = est.detalle;
+  } else if (est.estado === "sin_configurar") {
+    dot.classList.add("status-warn");
+    dot.title = est.detalle;
+  } else {
+    dot.classList.add("status-off");
+    dot.title = est.detalle;
+  }
+}
+
+async function verificarHealth() {
+  try {
+    await api.health();
+    dom.healthDot.className = "status-dot status-ok";
+    dom.healthText.textContent = "API conectada";
+  } catch {
+    dom.healthDot.className = "status-dot status-warn";
+    dom.healthText.textContent = "Sin conexión";
+  }
+}
+
+async function recargarPreferencias() {
+  const prefs = await api.obtenerPreferencias();
+  state.preferencias = prefs;
+  aplicarPreferenciasVisuales(prefs);
+  sincronizarControlesTopbar();
+  return prefs;
+}
+
+async function guardarPreferencias(parcial) {
+  const nuevas = await api.actualizarPreferencias(parcial);
+  state.preferencias = nuevas;
+  aplicarPreferenciasVisuales(nuevas);
+  sincronizarControlesTopbar();
+  return nuevas;
+}
+
+async function refreshCatalogs() {
+  const [cuentasRes, categoriasRes, estadoIaRes, prefsRes] = await Promise.allSettled([
+    api.listarCuentas(),
+    api.listarCategorias(),
+    api.estadoIA(),
+    api.obtenerPreferencias(),
+  ]);
+  if (cuentasRes.status === "fulfilled") state.cuentas = cuentasRes.value || [];
+  if (categoriasRes.status === "fulfilled") state.categorias = categoriasRes.value || [];
+  if (estadoIaRes.status === "fulfilled") {
+    state.estadoIA = estadoIaRes.value;
+    actualizarIndicadorIA();
+  }
+  if (prefsRes.status === "fulfilled" && prefsRes.value) {
+    state.preferencias = prefsRes.value;
+    aplicarPreferenciasVisuales(prefsRes.value);
+    sincronizarControlesTopbar();
+  }
+}
+
+let renderSeq = 0;
+
+async function renderVistaActual() {
+  const renderer = RENDERERS_VISTAS[state.vistaActual] || renderDashboard;
+  dom.viewTitle.textContent = TITULOS_VISTAS[state.vistaActual] || "Dashboard";
+  dom.viewContainer.dataset.renderId = String(++renderSeq);
+
+  document.querySelectorAll("#sidebar-nav .nav-item").forEach((link) => {
+    link.classList.toggle("active", link.dataset.view === state.vistaActual);
+  });
+  dom.settingsQuickBtn.classList.toggle("btn-active-pill", state.vistaActual === "ajustes");
+
+  await renderer(dom.viewContainer, ctx);
+}
+
+async function refreshAll() {
+  await refreshCatalogs();
+  await renderVistaActual();
+}
+
+function navigate(vista) {
+  const destino = RENDERERS_VISTAS[vista] ? vista : "dashboard";
+  if (window.location.hash !== `#${destino}`) {
+    window.location.hash = `#${destino}`;
+  } else {
+    state.vistaActual = destino;
+    renderVistaActual();
+  }
+}
+
+function irAAjustes(tab = "apariencia") {
+  state.ajustesTab = tab;
+  navigate("ajustes");
+}
+
+function abrirModalNuevaCuenta() {
+  openModal({
+    title: "Nueva Cuenta",
+    html: `
+      <form id="form-nueva-cta" class="form-grid">
+        <div class="form-field full">
+          <label for="nc-nombre">Nombre</label>
+          <input id="nc-nombre" type="text" maxlength="100" class="input" placeholder="Ej. Mercado Pago" required>
+        </div>
+        <div class="form-field">
+          <label for="nc-tipo">Tipo</label>
+          <input id="nc-tipo" type="text" maxlength="50" list="nc-tipos-list" class="input" placeholder="Billetera Virtual" required>
+          <datalist id="nc-tipos-list">
+            <option value="Banco">
+            <option value="Billetera Virtual">
+            <option value="Efectivo">
+            <option value="Inversión">
+          </datalist>
+        </div>
+        <div class="form-field">
+          <label for="nc-saldo">Saldo inicial</label>
+          <input id="nc-saldo" type="number" step="0.01" min="0" class="input" value="0.00" required>
+        </div>
+        <div class="form-field full form-actions">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-nc">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Crear cuenta</button>
+        </div>
+      </form>
+    `,
+    onMount: (bodyEl) => {
+      bodyEl.querySelector("#btn-cancel-nc").addEventListener("click", closeModal);
+      bodyEl.querySelector("#form-nueva-cta").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await api.crearCuenta({
+            nombre: bodyEl.querySelector("#nc-nombre").value.trim(),
+            tipo: bodyEl.querySelector("#nc-tipo").value.trim(),
+            saldo_actual: bodyEl.querySelector("#nc-saldo").value || "0.00",
+          });
+          closeModal();
+          toast("Cuenta creada correctamente.", "success");
+          await refreshAll();
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
+    },
+  });
+}
+
+async function cargarCategoriasSugeridas() {
+  const existentes = new Set(state.categorias.map((c) => c.nombre.toLowerCase()));
+  const faltantes = CATEGORIAS_SUGERIDAS.filter((n) => !existentes.has(n.toLowerCase()));
+  if (faltantes.length === 0) {
+    toast("Las categorías sugeridas ya están cargadas.", "info");
+    return;
+  }
+  let creadas = 0;
+  for (const nombre of faltantes) {
+    try {
+      await api.crearCategoria({ nombre });
+      creadas++;
+    } catch {
+      // Ignorar si ya existía por alguna condición concurrente
+    }
+  }
+  toast(`Se agregaron ${creadas} categorías sugeridas.`, "success");
+  await refreshAll();
+}
+
+function openNuevoMovimiento(tipoInicial = "EGRESO") {
+  if (state.cuentas.length === 0) {
+    toast("Primero creá al menos una cuenta.", "warn");
+    abrirModalNuevaCuenta();
+    return;
+  }
+
+  let tipoActual = tipoInicial;
+  const ctaDefId = state.preferencias?.utilidades?.cuenta_predeterminada_id;
+  const catDefId = state.preferencias?.utilidades?.categoria_predeterminada_id;
+
+  const opcCuentas = state.cuentas
+    .map(
+      (c) =>
+        `<option value="${c.id}" ${c.id === ctaDefId ? "selected" : ""}>${escapeHtml(c.nombre)} (${escapeHtml(formatearMoneda(c.saldo_actual))})</option>`
+    )
+    .join("");
+  const opcCats = state.categorias
+    .map(
+      (c) =>
+        `<option value="${c.id}" ${c.id === catDefId ? "selected" : ""}>${escapeHtml(c.nombre)}</option>`
+    )
+    .join("");
+
+  openModal({
+    title: "Nuevo Movimiento",
+    html: `
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="segmented" id="nm-kind">
+          <button type="button" data-kind="EGRESO" class="${tipoActual === "EGRESO" ? "active" : ""}">Egreso</button>
+          <button type="button" data-kind="INGRESO" class="${tipoActual === "INGRESO" ? "active" : ""}">Ingreso</button>
+          <button type="button" data-kind="TRANSFERENCIA" class="${tipoActual === "TRANSFERENCIA" ? "active" : ""}">Transferencia</button>
+        </div>
+
+        <form id="form-nm" class="form-grid">
+          <div class="form-field">
+            <label for="nm-monto">Monto</label>
+            <input id="nm-monto" type="number" step="0.01" min="0.01" class="input" placeholder="1500.00" required>
+          </div>
+          <div class="form-field">
+            <label for="nm-fecha">Fecha y hora (local)</label>
+            <input id="nm-fecha" type="datetime-local" class="input" value="${escapeHtml(ahoraParaInputLocal())}" required>
+          </div>
+          <div class="form-field full">
+            <label for="nm-motivo">Motivo / Descripción</label>
+            <input id="nm-motivo" type="text" maxlength="255" class="input" placeholder="Ej. Compra semanal" required>
+          </div>
+
+          <div id="nm-tx-fields" class="form-field full" style="display:contents;">
+            <div class="form-field">
+              <label for="nm-cuenta">Cuenta</label>
+              <select id="nm-cuenta" class="input">${opcCuentas}</select>
+            </div>
+            <div class="form-field">
+              <label for="nm-cat">Categoría</label>
+              <select id="nm-cat" class="input">${opcCats || '<option value="">Sin categorías</option>'}</select>
+            </div>
+          </div>
+
+          <div id="nm-tr-fields" class="form-field full hidden" style="display:contents;">
+            <div class="form-field">
+              <label for="nm-origen">Cuenta origen</label>
+              <select id="nm-origen" class="input">${opcCuentas}</select>
+            </div>
+            <div class="form-field">
+              <label for="nm-destino">Cuenta destino</label>
+              <select id="nm-destino" class="input">${opcCuentas}</select>
+            </div>
+          </div>
+
+          <div class="form-field full form-actions">
+            <button type="button" class="btn btn-secondary" id="btn-cancel-nm">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar movimiento</button>
+          </div>
+        </form>
+      </div>
+    `,
+    onMount: (bodyEl) => {
+      const txFields = bodyEl.querySelector("#nm-tx-fields");
+      const trFields = bodyEl.querySelector("#nm-tr-fields");
+      const selOrigen = bodyEl.querySelector("#nm-origen");
+      const selDestino = bodyEl.querySelector("#nm-destino");
+      if (state.cuentas.length > 1 && selDestino && selOrigen) {
+        const idxDistinto = state.cuentas.findIndex((c) => c.id !== Number(selOrigen.value));
+        selDestino.selectedIndex = idxDistinto >= 0 ? idxDistinto : 1;
+      }
+
+      const actualizarCampos = () => {
+        const esTr = tipoActual === "TRANSFERENCIA";
+        txFields.classList.toggle("hidden", esTr);
+        trFields.classList.toggle("hidden", !esTr);
+      };
+      actualizarCampos();
+
+      bodyEl.querySelectorAll("#nm-kind button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          tipoActual = btn.dataset.kind;
+          bodyEl.querySelectorAll("#nm-kind button").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          actualizarCampos();
+        });
+      });
+
+      bodyEl.querySelector("#btn-cancel-nm").addEventListener("click", closeModal);
+      bodyEl.querySelector("#form-nm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const monto = bodyEl.querySelector("#nm-monto").value;
+        const motivo = bodyEl.querySelector("#nm-motivo").value.trim();
+        const fecha = inputLocalAIsoUtc(bodyEl.querySelector("#nm-fecha").value);
+
+        try {
+          if (tipoActual === "TRANSFERENCIA") {
+            if (state.cuentas.length < 2) {
+              toast("Necesitás al menos 2 cuentas para hacer una transferencia.", "warn");
+              return;
+            }
+            const origen = Number(selOrigen.value);
+            const destino = Number(selDestino.value);
+            await api.crearTransferencia({
+              monto,
+              motivo,
+              fecha,
+              cuenta_origen_id: origen,
+              cuenta_destino_id: destino,
+            });
+            toast("Transferencia registrada.", "success");
+          } else {
+            if (state.categorias.length === 0) {
+              toast("Primero creá o cargá categorías para registrar transacciones.", "warn");
+              return;
+            }
+            await api.crearTransaccion({
+              monto,
+              motivo,
+              fecha,
+              tipo: tipoActual,
+              cuenta_id: Number(bodyEl.querySelector("#nm-cuenta").value),
+              categoria_id: Number(bodyEl.querySelector("#nm-cat").value),
+            });
+            toast(`${tipoActual === "INGRESO" ? "Ingreso" : "Egreso"} registrado.`, "success");
+          }
+          closeModal();
+          await refreshAll();
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
+    },
+  });
+}
+
+function analizarMesDesdeDashboard() {
+  state.pendienteAnalisisDesdeDashboard = true;
+  navigate("ia");
+}
+
+function abrirAyudaAtajos() {
+  openModal({
+    title: "Atajos Rápidos de Teclado",
+    html: `
+      <div class="shortcuts-list">
+        <div class="shortcut-item"><span>Nuevo movimiento</span><span class="kbd">N</span></div>
+        <div class="shortcut-item"><span>Modo privacidad</span><span class="kbd">P</span></div>
+        <div class="shortcut-item"><span>Ocultar/mostrar barra</span><span class="kbd">B</span></div>
+        <div class="shortcut-item"><span>Dashboard</span><span class="kbd">1</span></div>
+        <div class="shortcut-item"><span>Movimientos</span><span class="kbd">2</span></div>
+        <div class="shortcut-item"><span>Cuentas y Categorías</span><span class="kbd">3</span></div>
+        <div class="shortcut-item"><span>Presupuestos</span><span class="kbd">4</span></div>
+        <div class="shortcut-item"><span>Asistente IA</span><span class="kbd">5</span></div>
+        <div class="shortcut-item"><span>Ajustes</span><span class="kbd">6</span></div>
+      </div>
+      <div class="form-actions" style="margin-top:16px;">
+        <button type="button" class="btn btn-primary" id="btn-cerrar-atajos">Entendido</button>
+      </div>
+    `,
+    onMount: (bodyEl) => {
+      bodyEl.querySelector("#btn-cerrar-atajos").addEventListener("click", closeModal);
+    },
+  });
+}
+
+async function alternarPrivacidad() {
+  const nuevo = !getPrivacidad();
+  try {
+    await guardarPreferencias({ utilidades: { modo_privacidad: nuevo } });
+    await renderVistaActual();
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+const ctx = {
+  state,
+  navigate,
+  irAAjustes,
+  refreshAll,
+  refreshCatalogs,
+  openModal,
+  closeModal,
+  toast,
+  openNuevoMovimiento,
+  CATEGORIAS_SUGERIDAS,
+  cargarCategoriasSugeridas,
+  abrirModalNuevaCuenta,
+  analizarMesDesdeDashboard,
+  actualizarIndicadorIA,
+  guardarPreferencias,
+  recargarPreferencias,
+  sincronizarControlesTopbar,
+};
+
+function resolverVistaDesdeHash() {
+  const hash = (window.location.hash || "#dashboard").replace(/^#/, "");
+  return RENDERERS_VISTAS[hash] ? hash : "dashboard";
+}
+
+async function init() {
+  let sidebarColapsada = false;
+  try {
+    sidebarColapsada = localStorage.getItem("et_sidebar_collapsed") === "1";
+  } catch {
+    sidebarColapsada = false;
+  }
+  aplicarEstadoSidebar(sidebarColapsada);
+
+  dom.sidebarCollapseBtn?.addEventListener("click", alternarSidebar);
+
+  dom.globalMonth.value = state.mesSeleccionado;
+
+  dom.privacyToggle.addEventListener("click", alternarPrivacidad);
+
+  dom.themeToggle.addEventListener("click", async () => {
+    const actual = state.preferencias?.modo || document.documentElement.getAttribute("data-theme") || "dark";
+    const siguiente = actual === "dark" ? "light" : "dark";
+    try {
+      await guardarPreferencias({ modo: siguiente });
+      if (state.vistaActual === "ajustes") {
+        await renderVistaActual();
+      }
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  });
+
+  dom.settingsQuickBtn.addEventListener("click", () => navigate("ajustes"));
+
+  dom.globalCurrency.addEventListener("change", async () => {
+    const moneda = dom.globalCurrency.value;
+    setMoneda(moneda);
+    try {
+      await guardarPreferencias({ utilidades: { moneda } });
+    } catch (err) {
+      toast(err.message, "error");
+    }
+    await renderVistaActual();
+  });
+
+  dom.globalMonth.addEventListener("change", () => {
+    if (dom.globalMonth.value) {
+      state.mesSeleccionado = dom.globalMonth.value;
+      renderVistaActual();
+    }
+  });
+
+  dom.btnNuevoMovimiento.addEventListener("click", () => openNuevoMovimiento("EGRESO"));
+  dom.modalClose.addEventListener("click", closeModal);
+  dom.modalBackdrop.addEventListener("click", (e) => {
+    if (e.target === dom.modalBackdrop) closeModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (!dom.modalBackdrop.classList.contains("hidden")) {
+      if (e.key === "Escape") closeModal();
+      return;
+    }
+
+    if (state.preferencias?.utilidades?.atajos_teclado === false) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable) {
+      return;
+    }
+
+    if (e.key === "n" || e.key === "N") {
+      e.preventDefault();
+      openNuevoMovimiento("EGRESO");
+    } else if (e.key === "p" || e.key === "P") {
+      e.preventDefault();
+      alternarPrivacidad();
+    } else if (e.key === "b" || e.key === "B") {
+      e.preventDefault();
+      alternarSidebar();
+    } else if (e.key === "?") {
+      e.preventDefault();
+      abrirAyudaAtajos();
+    } else if (/^[1-6]$/.test(e.key)) {
+      const destino = ATAJOS_VISTAS[Number(e.key) - 1];
+      if (destino === "ia" && document.body.classList.contains("ia-hidden")) return;
+      e.preventDefault();
+      navigate(destino);
+    }
+  });
+
+  window.addEventListener("hashchange", () => {
+    state.vistaActual = resolverVistaDesdeHash();
+    renderVistaActual();
+  });
+
+  state.vistaActual = resolverVistaDesdeHash();
+  await Promise.all([verificarHealth(), refreshCatalogs()]);
+  await renderVistaActual();
+}
+
+init();
