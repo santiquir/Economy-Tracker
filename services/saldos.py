@@ -1,13 +1,19 @@
 # services/saldos.py
 from decimal import Decimal
 from fastapi import HTTPException, status
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 import models
 
 
 MAX_SALDO = Decimal("9999999999.99")
+
+
+def iniciar_transaccion_escritura(db: Session) -> None:
+    """Inicia transacción inmediata en SQLite para evitar deadlocks al escalar DEFERRED -> WRITE."""
+    if not db.in_transaction() and db.get_bind().dialect.name == "sqlite":
+        db.execute(text("BEGIN IMMEDIATE"))
 
 
 def aplicar_deltas_saldos(db: Session, deltas: dict[int, Decimal]) -> None:

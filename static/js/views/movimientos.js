@@ -387,9 +387,21 @@ function abrirModalEditarTransaccion(tx, ctx) {
           fecha: inputLocalAIsoUtc(bodyEl.querySelector("#etx-fecha").value),
         };
         try {
-          await api.actualizarTransaccion(tx.id, payload);
+          const res = await ctx.ejecutarConConfirmacionAhorros(({ confirmar_uso_ahorros, ahorro_origen_id }) =>
+            api.actualizarTransaccion(tx.id, {
+              ...payload,
+              confirmar_uso_ahorros,
+              ahorro_origen_id,
+            })
+          );
+          if (!res.confirmado) return;
           ctx.closeModal();
-          ctx.toast("Transacción actualizada.", "success");
+          ctx.toast(
+            res.usoAhorros
+              ? "Transacción actualizada (ajuste cubierto con ahorros)."
+              : "Transacción actualizada.",
+            res.usoAhorros ? "warn" : "success"
+          );
           await ctx.refreshAll();
         } catch (err) {
           ctx.toast(err.message, "error");
@@ -480,12 +492,25 @@ function abrirModalEliminarMovimiento(item, tipoVista, ctx, recargar) {
       bodyEl.querySelector("#btn-confirm-del").addEventListener("click", async () => {
         try {
           if (tipoVista === "transacciones") {
-            await api.eliminarTransaccion(item.id);
+            const res = await ctx.ejecutarConConfirmacionAhorros(({ confirmar_uso_ahorros, ahorro_origen_id }) =>
+              api.eliminarTransaccion(item.id, {
+                confirmar_uso_ahorros,
+                ahorro_origen_id,
+              })
+            );
+            if (!res.confirmado) return;
+            ctx.closeModal();
+            ctx.toast(
+              res.usoAhorros
+                ? "Registro eliminado (diferencia descontada de ahorros)."
+                : "Registro eliminado y saldos actualizados.",
+              res.usoAhorros ? "warn" : "success"
+            );
           } else {
             await api.eliminarTransferencia(item.id);
+            ctx.closeModal();
+            ctx.toast("Registro eliminado y saldos actualizados.", "success");
           }
-          ctx.closeModal();
-          ctx.toast("Registro eliminado y saldos actualizados.", "success");
           await ctx.refreshCatalogs();
           await recargar();
         } catch (err) {

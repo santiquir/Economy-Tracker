@@ -5,31 +5,35 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-import models
+import models  # noqa: F401
 from database import engine
 from routers import (
+    ahorros,
     categorias,
     cuentas,
+    divisas,
     ia,
     preferencias,
     presupuestos,
     reportes,
+    respaldo,
     transacciones,
     transferencias,
 )
+from services.migraciones import ejecutar_migraciones
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Crea las tablas físicas en la base configurada si aún no existen
-    models.Base.metadata.create_all(bind=engine)
+    # Aplica migraciones Alembic (o adopta una BD legacy existente en revisión inicial)
+    ejecutar_migraciones(engine)
     yield
 
 
 app = FastAPI(
     title="API de Finanzas Personales",
     description="Backend local para seguimiento financiero y análisis con IA",
-    version="1.1.0",
+    version="1.4.0",
     lifespan=lifespan,
 )
 
@@ -41,9 +45,12 @@ app.include_router(categorias.router)
 app.include_router(transacciones.router)
 app.include_router(transferencias.router)
 app.include_router(presupuestos.router)
+app.include_router(ahorros.router)
 app.include_router(reportes.router)
 app.include_router(ia.router)
 app.include_router(preferencias.router)
+app.include_router(respaldo.router)
+app.include_router(divisas.router)
 
 
 @app.get("/", include_in_schema=False)

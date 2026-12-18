@@ -2,7 +2,7 @@
 
 const STORAGE_CURRENCY_KEY = "et_moneda";
 const MONEDAS_VALIDAS = new Set(["ARS", "USD", "EUR"]);
-const SIMBOLOS_MONEDA = { ARS: "$", USD: "US$", EUR: "€" };
+const SIMBOLOS_MONEDA = { ARS: "$", USD: "US$", EUR: "€", BRL: "R$", CLP: "CLP$", UYU: "$U" };
 
 let privacidadActiva = false;
 
@@ -123,6 +123,34 @@ export function formatearMoneda(valor) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number.isFinite(num) ? num : 0);
+}
+
+export function formatearMonedaCodigo(
+  valor,
+  codigoMoneda = "ARS",
+  { respetarPrivacidad = false } = {}
+) {
+  const code = String(codigoMoneda || "ARS").toUpperCase();
+  if (respetarPrivacidad && privacidadActiva) {
+    return `${SIMBOLOS_MONEDA[code] || code} ••••••`;
+  }
+  if (valor === null || valor === undefined || valor === "") {
+    return "—";
+  }
+  const num = Number(valor);
+  if (!Number.isFinite(num)) {
+    return "—";
+  }
+  try {
+    return new Intl.NumberFormat("es-AR", {
+      style: "currency",
+      currency: code,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(num);
+  } catch {
+    return `${SIMBOLOS_MONEDA[code] || code} ${num.toFixed(2)}`;
+  }
 }
 
 export function formatearMonedaCorta(valor) {

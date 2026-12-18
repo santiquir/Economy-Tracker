@@ -376,7 +376,7 @@ class TestIAAdaptersBibliaYResiliencia(unittest.TestCase):
             {
                 "activa": True,
                 "proveedor": "gemini",
-                "modelo": "gemini-2.5-flash",
+                "modelo": "gemini-3.5-flash-lite",
                 "url_base": self.mock_url,
                 "contexto_financiero": "Priorizar fondo de emergencia.",
                 "temperatura": "0.20",
@@ -427,7 +427,7 @@ class TestIAAdaptersBibliaYResiliencia(unittest.TestCase):
             "/ia/configuracion",
             {
                 "url_base": f"{self.mock_url}/v1beta",
-                "modelo": "models/gemini-2.5-flash",
+                "modelo": "models/gemini-3.5-flash-lite",
             },
         )
         self.assertEqual(code, 200)
@@ -437,7 +437,7 @@ class TestIAAdaptersBibliaYResiliencia(unittest.TestCase):
         self.assertEqual(code, 200, res_v1b)
         self.assertEqual(
             self.mock_state.ultimo_request["path"],
-            "/v1beta/models/gemini-2.5-flash:generateContent",
+            "/v1beta/models/gemini-3.5-flash-lite:generateContent",
         )
 
         # 2c. Gemini finishReason=MAX_TOKENS sin texto -> 502 con detalle claro
@@ -451,7 +451,7 @@ class TestIAAdaptersBibliaYResiliencia(unittest.TestCase):
         self.app.request(
             "PATCH",
             "/ia/configuracion",
-            {"url_base": self.mock_url, "modelo": "gemini-2.5-flash"},
+            {"url_base": self.mock_url, "modelo": "gemini-3.5-flash-lite"},
         )
 
         # 3. Archivo .md con bytes no-UTF8 -> fallback seguro sin romperse

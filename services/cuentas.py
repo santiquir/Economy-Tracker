@@ -1,11 +1,13 @@
 # services/cuentas.py
+from decimal import Decimal
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import models
 import schemas
+from services.saldos import iniciar_transaccion_escritura
 
 
 def crear_cuenta(db: Session, cuenta_in: schemas.CuentaCreate) -> models.Cuenta:
@@ -59,7 +61,24 @@ def actualizar_cuenta(
 
 
 def eliminar_cuenta(db: Session, cuenta_id: int) -> None:
+    iniciar_transaccion_escritura(db)
     cuenta = obtener_cuenta(db, cuenta_id)
+    patrimonio_total = Decimal(
+        str(db.scalar(select(func.coalesce(func.sum(models.Cuenta.saldo_actual), 0))) or 0)
+    )
+    total_ahorrado = Decimal(
+        str(db.scalar(select(func.coalesce(func.sum(models.Ahorro.monto_actual), 0))) or 0)
+    )
+    saldo_cuenta = Decimal(str(cuenta.saldo_actual or 0))
+    if total_ahorrado > (patrimonio_total - saldo_cuenta):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "No se puede eliminar la cuenta porque su saldo respalda tus ahorros reservados. "
+                "Retirá o liberá primero ese monto en Ahorros."
+            ),
+        )
     db.delete(cuenta)
     try:
         db.commit()

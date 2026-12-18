@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
-from services.saldos import aplicar_deltas_saldos
+from services import ahorros as ahorros_service
+from services.saldos import aplicar_deltas_saldos, iniciar_transaccion_escritura
 
 
 def _signo_monto(tipo: str, monto: Decimal) -> Decimal:
@@ -19,6 +20,7 @@ def _signo_monto(tipo: str, monto: Decimal) -> Decimal:
 def crear_transaccion(
     db: Session, transaccion_in: schemas.TransaccionCreate
 ) -> models.Transaccion:
+    iniciar_transaccion_escritura(db)
     if not db.get(models.Cuenta, transaccion_in.cuenta_id):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -34,7 +36,18 @@ def crear_transaccion(
     delta = _signo_monto(transaccion_in.tipo, transaccion_in.monto)
     aplicar_deltas_saldos(db, {transaccion_in.cuenta_id: delta})
 
-    datos_transaccion = transaccion_in.model_dump(exclude_none=True)
+    ahorros_service.verificar_o_absorber_deficit_ahorros(
+        db,
+        confirmar_uso_ahorros=transaccion_in.confirmar_uso_ahorros,
+        motivo_operacion=transaccion_in.motivo,
+        ahorro_origen_id=transaccion_in.ahorro_origen_id,
+        fecha_operacion=transaccion_in.fecha,
+    )
+
+    datos_transaccion = transaccion_in.model_dump(
+        exclude_none=True,
+        exclude={"confirmar_uso_ahorros", "ahorro_origen_id"},
+    )
     nueva_transaccion = models.Transaccion(**datos_transaccion)
     db.add(nueva_transaccion)
 
@@ -100,8 +113,11 @@ def obtener_transaccion(db: Session, transaccion_id: int) -> models.Transaccion:
 def actualizar_transaccion(
     db: Session, transaccion_id: int, transaccion_in: schemas.TransaccionUpdate
 ) -> models.Transaccion:
+    iniciar_transaccion_escritura(db)
     tx = obtener_transaccion(db, transaccion_id)
     datos = transaccion_in.model_dump(exclude_unset=True)
+    confirmar_uso = bool(datos.pop("confirmar_uso_ahorros", False))
+    ahorro_origen_id = datos.pop("ahorro_origen_id", None)
 
     nuevo_cuenta_id = datos.get("cuenta_id", tx.cuenta_id)
     nuevo_categoria_id = datos.get("categoria_id", tx.categoria_id)
@@ -130,6 +146,16 @@ def actualizar_transaccion(
 
     aplicar_deltas_saldos(db, deltas)
 
+    motivo_op = datos.get("motivo", tx.motivo)
+    fecha_op = datos.get("fecha", tx.fecha)
+    ahorros_service.verificar_o_absorber_deficit_ahorros(
+        db,
+        confirmar_uso_ahorros=confirmar_uso,
+        motivo_operacion=f"Edición de movimiento ({motivo_op})",
+        ahorro_origen_id=ahorro_origen_id,
+        fecha_operacion=fecha_op,
+    )
+
     for campo, valor in datos.items():
         setattr(tx, campo, valor)
 
@@ -142,11 +168,23 @@ def actualizar_transaccion(
         raise
 
 
-def eliminar_transaccion(db: Session, transaccion_id: int) -> None:
+def eliminar_transaccion(
+    db: Session,
+    transaccion_id: int,
+    confirmar_uso_ahorros: bool = False,
+    ahorro_origen_id: int | None = None,
+) -> None:
+    iniciar_transaccion_escritura(db)
     tx = obtener_transaccion(db, transaccion_id)
     delta_reversion = -_signo_monto(tx.tipo, tx.monto)
 
     aplicar_deltas_saldos(db, {tx.cuenta_id: delta_reversion})
+    ahorros_service.verificar_o_absorber_deficit_ahorros(
+        db,
+        confirmar_uso_ahorros=confirmar_uso_ahorros,
+        motivo_operacion=f"Eliminación de movimiento ({tx.motivo})",
+        ahorro_origen_id=ahorro_origen_id,
+    )
     db.delete(tx)
 
     try:

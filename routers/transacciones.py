@@ -74,6 +74,16 @@ def actualizar_transaccion(
     "/{transaccion_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def eliminar_transaccion(transaccion_id: int, db: Session = Depends(get_db)):
-    transacciones_service.eliminar_transaccion(db, transaccion_id)
+def eliminar_transaccion(
+    transaccion_id: int,
+    confirmar_uso_ahorros: bool = Query(default=False),
+    ahorro_origen_id: int | None = Query(default=None, gt=0),
+    db: Session = Depends(get_db),
+):
+    transacciones_service.eliminar_transaccion(
+        db,
+        transaccion_id,
+        confirmar_uso_ahorros=confirmar_uso_ahorros,
+        ahorro_origen_id=ahorro_origen_id,
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

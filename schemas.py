@@ -100,6 +100,8 @@ class TransaccionCreate(BaseModel):
     categoria_id: int = Field(gt=0)
     # Fecha opcional: si no se envía, el modelo asigna la fecha/hora actual en UTC
     fecha: datetime | None = None
+    confirmar_uso_ahorros: bool = False
+    ahorro_origen_id: int | None = Field(default=None, gt=0)
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -118,11 +120,30 @@ class TransaccionUpdate(UpdateBaseModel):
     cuenta_id: int | None = Field(default=None, gt=0)
     categoria_id: int | None = Field(default=None, gt=0)
     fecha: datetime | None = None
+    confirmar_uso_ahorros: bool | None = None
+    ahorro_origen_id: int | None = Field(default=None, gt=0)
 
     @field_validator("fecha")
     @classmethod
     def validar_fecha_utc(cls, v: datetime | None) -> datetime | None:
         return normalizar_fecha_utc(v)
+
+    @model_validator(mode="after")
+    def validar_campos_actualizacion(self):
+        campos_reales = {
+            "monto",
+            "motivo",
+            "tipo",
+            "cuenta_id",
+            "categoria_id",
+            "fecha",
+        }
+        if not (campos_reales & self.model_fields_set):
+            raise ValueError("Debe enviar al menos un campo para actualizar.")
+        for campo in self.model_fields_set:
+            if campo != "ahorro_origen_id" and getattr(self, campo) is None:
+                raise ValueError(f"El campo '{campo}' no puede ser nulo.")
+        return self
 
 
 class TransaccionResponse(BaseModel):
@@ -373,12 +394,183 @@ class ResumenPresupuestosDashboard(BaseModel):
     detalle: list[PresupuestoEstadoResponse]
 
 
+# ==========================================
+# ESQUEMAS PARA MÓDULO DE AHORROS Y HITOS
+# ==========================================
+class HitoAhorroInput(BaseModel):
+    titulo: str = Field(min_length=1, max_length=100, examples=["Primer 25%"])
+    monto_hito: Decimal = Field(
+        gt=0, max_digits=12, decimal_places=2, examples=[Decimal("50000.00")]
+    )
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class HitoAhorroUpdate(BaseModel):
+    titulo: str | None = Field(default=None, min_length=1, max_length=100)
+    monto_hito: Decimal | None = Field(
+        default=None, gt=0, max_digits=12, decimal_places=2
+    )
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @model_validator(mode="after")
+    def validar_campos(self):
+        if not self.model_fields_set:
+            raise ValueError("Debe enviar al menos un campo para actualizar.")
+        for campo in self.model_fields_set:
+            if getattr(self, campo) is None:
+                raise ValueError(f"El campo '{campo}' no puede ser nulo.")
+        return self
+
+
+class HitoAhorroResponse(BaseModel):
+    id: int
+    ahorro_id: int
+    titulo: str
+    monto_hito: Decimal
+    alcanzado: bool
+    alcanzado_en: datetime | None
+
+    @field_validator("alcanzado_en")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime | None) -> datetime | None:
+        return normalizar_fecha_utc(v)
+
+
+class AhorroCreate(BaseModel):
+    nombre: str = Field(min_length=1, max_length=100, examples=["Fondo de Emergencia"])
+    descripcion: str = Field(default="", max_length=255)
+    icono: str = Field(default="🐷", max_length=16)
+    color: str = Field(default="#10b981", pattern=r"^#[0-9a-fA-F]{6}$")
+    monto_objetivo: Decimal | None = Field(
+        default=None, gt=0, max_digits=12, decimal_places=2
+    )
+    deposito_inicial: Decimal = Field(
+        default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2
+    )
+    generar_hitos_automaticos: bool = False
+    hitos: list[HitoAhorroInput] = Field(default_factory=list, max_length=30)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class AhorroUpdate(BaseModel):
+    nombre: str | None = Field(default=None, min_length=1, max_length=100)
+    descripcion: str | None = Field(default=None, max_length=255)
+    icono: str | None = Field(default=None, max_length=16)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    monto_objetivo: Decimal | None = Field(
+        default=None, gt=0, max_digits=12, decimal_places=2
+    )
+    quitar_meta: bool | None = None
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @model_validator(mode="after")
+    def validar_campos(self):
+        if not self.model_fields_set:
+            raise ValueError("Debe enviar al menos un campo para actualizar.")
+        for campo in self.model_fields_set:
+            if campo != "monto_objetivo" and getattr(self, campo) is None:
+                raise ValueError(f"El campo '{campo}' no puede ser nulo.")
+        return self
+
+
+class MovimientoAhorroCreate(BaseModel):
+    tipo: Literal["DEPOSITO", "RETIRO"]
+    monto: Decimal = Field(
+        gt=0, max_digits=12, decimal_places=2, examples=[Decimal("25000.00")]
+    )
+    motivo: str = Field(
+        min_length=1, max_length=255, examples=["Aporte mensual de sueldo"]
+    )
+    fecha: datetime | None = None
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("fecha")
+    @classmethod
+    def validar_fecha_utc(cls, v: datetime | None) -> datetime | None:
+        return normalizar_fecha_utc(v)
+
+
+class MovimientoAhorroResponse(BaseModel):
+    id: int
+    ahorro_id: int
+    fecha: datetime
+    tipo: Literal["DEPOSITO", "RETIRO", "USO_GASTO"]
+    monto: Decimal
+    motivo: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("fecha")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime) -> datetime:
+        return normalizar_fecha_utc(v)
+
+
+class AhorroResumenItem(BaseModel):
+    id: int
+    nombre: str
+    descripcion: str
+    icono: str
+    color: str
+    tiene_meta: bool
+    monto_actual: Decimal
+    monto_objetivo: Decimal | None
+    porcentaje_progreso: Decimal | None
+    monto_faltante_meta: Decimal | None
+    completado: bool
+    hitos_totales: int
+    hitos_alcanzados: int
+    proximo_hito_titulo: str | None
+    proximo_hito_monto: Decimal | None
+    monto_faltante_proximo_hito: Decimal | None
+    porcentaje_proximo_hito: Decimal | None
+    creado_en: datetime
+
+    @field_validator("creado_en")
+    @classmethod
+    def asegurar_creado_utc(cls, v: datetime) -> datetime:
+        return normalizar_fecha_utc(v)
+
+
+class AhorroDetalleResponse(AhorroResumenItem):
+    hitos: list[HitoAhorroResponse]
+
+
+class OperacionAhorroResponse(BaseModel):
+    ahorro: AhorroDetalleResponse
+    movimiento: MovimientoAhorroResponse
+    hitos_recien_alcanzados: list[str]
+    saldo_libre_disponible: Decimal
+
+
+class ResumenAhorrosDashboard(BaseModel):
+    patrimonio_total: Decimal
+    total_ahorrado: Decimal
+    saldo_libre_disponible: Decimal
+    porcentaje_patrimonio_ahorrado: Decimal
+    cantidad_ahorros: int
+    cantidad_con_meta: int
+    cantidad_sin_meta: int
+    cantidad_metas_completadas: int
+    depositado_mes_periodo: Decimal
+    retirado_mes_periodo: Decimal
+    usado_por_gastos_mes_periodo: Decimal
+    cantidad_alertas_uso_ahorro_mes: int
+    detalle: list[AhorroResumenItem]
+
+
 class DashboardResponse(BaseModel):
     mes_anio: str
     patrimonio: PatrimonioResponse
     flujo_mensual: FlujoPeriodoResponse
     egresos_por_categoria: DistribucionCategoriasResponse
     presupuestos: ResumenPresupuestosDashboard
+    ahorros: ResumenAhorrosDashboard
     evolucion_mensual: EvolucionMensualResponse
     ultimas_transacciones: list[TransaccionResponse]
 
@@ -412,7 +604,7 @@ class ConfiguracionIAUpdate(BaseModel):
     activa: bool | None = Field(default=None, examples=[True])
     proveedor: ProveedorIALiteral | None = Field(default=None, examples=["gemini"])
     modelo: str | None = Field(
-        default=None, min_length=1, max_length=100, examples=["gemini-2.5-flash"]
+        default=None, min_length=1, max_length=100, examples=["gemini-3.5-flash-lite"]
     )
     url_base: str | None = Field(default=None, max_length=255, examples=[None])
     temperatura: Decimal | None = Field(
@@ -593,6 +785,154 @@ class UtilidadesUI(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+TamanoWidgetLiteral = Literal["sm", "md", "lg", "xl", "full"]
+WIDGET_ID_PATTERN = r"^[a-z0-9_-]{2,48}$"
+WIDGET_TIPO_PATTERN = r"^[a-z0-9_]{2,40}$"
+WIDGET_CONFIG_KEY_RE = re.compile(r"^[a-zA-Z0-9_]{1,40}$")
+MES_ANIO_RE = re.compile(MES_ANIO_PATTERN)
+
+
+class WidgetChecklistItem(BaseModel):
+    id: str = Field(min_length=1, max_length=48)
+    texto: str = Field(min_length=1, max_length=160)
+    hecho: bool = False
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class WidgetVencimientoItem(BaseModel):
+    id: str = Field(min_length=1, max_length=48)
+    titulo: str = Field(min_length=1, max_length=100)
+    dia_mes: int = Field(ge=1, le=31)
+    monto: float = Field(ge=0, le=9_999_999_999.99)
+    meses_pagados: list[str] = Field(default_factory=list, max_length=36)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("meses_pagados")
+    @classmethod
+    def validar_meses_pagados(cls, v: list[str]) -> list[str]:
+        limpios: list[str] = []
+        for mes in v:
+            if not isinstance(mes, str) or not MES_ANIO_RE.fullmatch(mes):
+                raise ValueError(f"Mes inválido en meses_pagados: '{mes}'.")
+            if mes not in limpios:
+                limpios.append(mes)
+        return limpios
+
+
+class WidgetTableroItem(BaseModel):
+    id: str = Field(pattern=WIDGET_ID_PATTERN)
+    tipo: str = Field(pattern=WIDGET_TIPO_PATTERN)
+    ancho: TamanoWidgetLiteral = "md"
+    config: dict[str, str | int | float | bool | list | None] = Field(
+        default_factory=dict
+    )
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("config")
+    @classmethod
+    def validar_config_widget(cls, v: dict) -> dict:
+        if len(v) > 24:
+            raise ValueError("La configuración del widget admite como máximo 24 claves.")
+        limpio: dict = {}
+        for k, val in v.items():
+            if not isinstance(k, str) or not WIDGET_CONFIG_KEY_RE.fullmatch(k):
+                raise ValueError(f"Clave de configuración inválida: '{k}'.")
+            if k == "items":
+                if not isinstance(val, list):
+                    raise ValueError("El campo 'items' debe ser una lista.")
+                if len(val) > 60:
+                    raise ValueError("La lista admite como máximo 60 elementos.")
+                limpio[k] = [
+                    WidgetChecklistItem.model_validate(item).model_dump(mode="json")
+                    for item in val
+                ]
+            elif k == "vencimientos":
+                if not isinstance(val, list):
+                    raise ValueError("El campo 'vencimientos' debe ser una lista.")
+                if len(val) > 40:
+                    raise ValueError("La lista admite como máximo 40 vencimientos.")
+                limpio[k] = [
+                    WidgetVencimientoItem.model_validate(item).model_dump(mode="json")
+                    for item in val
+                ]
+            elif isinstance(val, (dict, list)):
+                raise ValueError(
+                    f"La clave '{k}' no admite objetos o listas arbitrarias."
+                )
+            elif isinstance(val, str):
+                if k == "nota":
+                    normalizada = val.replace("\r\n", "\n").replace("\r", "\n")
+                    if len(normalizada) > 4000:
+                        raise ValueError("La nota supera los 4000 caracteres.")
+                    limpio[k] = normalizada
+                elif k == "titulo_custom":
+                    recortado = val.strip()
+                    if len(recortado) > 60:
+                        raise ValueError("El título personalizado supera los 60 caracteres.")
+                    limpio[k] = recortado
+                elif k == "icono_custom":
+                    recortado = val.strip()
+                    if len(recortado) > 8:
+                        raise ValueError("El icono personalizado supera los 8 caracteres.")
+                    limpio[k] = recortado
+                else:
+                    if len(val) > 200:
+                        raise ValueError(f"El valor de '{k}' supera los 200 caracteres.")
+                    limpio[k] = val.strip()
+            else:
+                limpio[k] = val
+        return limpio
+
+
+def tablero_dashboard_por_defecto() -> "DashboardTableroUI":
+    return DashboardTableroUI(
+        compacto=True,
+        widgets=[
+            WidgetTableroItem(id="w_kpi_patrimonio", tipo="kpi_patrimonio", ancho="sm"),
+            WidgetTableroItem(id="w_kpi_ingresos", tipo="kpi_ingresos", ancho="sm"),
+            WidgetTableroItem(id="w_kpi_egresos", tipo="kpi_egresos", ancho="sm"),
+            WidgetTableroItem(id="w_kpi_balance", tipo="kpi_balance", ancho="sm"),
+            WidgetTableroItem(
+                id="w_grafico_evolucion",
+                tipo="grafico_evolucion",
+                ancho="xl",
+                config={"meses": 6},
+            ),
+            WidgetTableroItem(
+                id="w_grafico_categorias",
+                tipo="grafico_categorias",
+                ancho="md",
+                config={"tipo": "EGRESO"},
+            ),
+            WidgetTableroItem(id="w_lista_cuentas", tipo="lista_cuentas", ancho="md"),
+            WidgetTableroItem(id="w_presupuestos_mes", tipo="presupuestos_mes", ancho="md"),
+            WidgetTableroItem(id="w_ultimos_movimientos", tipo="ultimos_movimientos", ancho="md"),
+        ],
+    )
+
+
+class DashboardTableroUI(BaseModel):
+    compacto: bool = True
+    widgets: list[WidgetTableroItem] = Field(
+        default_factory=lambda: tablero_dashboard_por_defecto().widgets,
+        max_length=40,
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def validar_ids_unicos(self):
+        vistos: set[str] = set()
+        for w in self.widgets:
+            if w.id in vistos:
+                raise ValueError(f"ID de widget duplicado en el tablero: '{w.id}'.")
+            vistos.add(w.id)
+        return self
+
+
 class PreferenciasUI(BaseModel):
     preset: Literal["moderno", "tecnologico", "minimalista", "personalizado"] = "moderno"
     modo: Literal["dark", "light"] = "dark"
@@ -601,6 +941,7 @@ class PreferenciasUI(BaseModel):
     colores_claro: PaletaColoresUI
     estilo: EstiloUI
     utilidades: UtilidadesUI
+    dashboard: DashboardTableroUI = Field(default_factory=tablero_dashboard_por_defecto)
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
@@ -613,6 +954,7 @@ class PreferenciasUIUpdate(BaseModel):
     colores_claro: dict | None = None
     estilo: dict | None = None
     utilidades: dict | None = None
+    dashboard: dict | None = None
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
@@ -636,3 +978,298 @@ class ImagenSubidaRequest(BaseModel):
 class ImagenSubidaResponse(BaseModel):
     destino: Literal["logo", "fondo"]
     url: str
+
+
+# ==========================================
+# ESQUEMAS PARA RESPALDO Y RESTAURACIÓN DE CUENTA
+# ==========================================
+MAX_SQLITE_ID = 9_223_372_036_854_775_807
+
+
+class CuentaRespaldoItem(BaseModel):
+    id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    nombre: str = Field(min_length=1, max_length=100)
+    tipo: str = Field(min_length=1, max_length=50)
+    saldo_actual: Decimal = Field(
+        ge=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
+    )
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class CategoriaRespaldoItem(BaseModel):
+    id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    nombre: str = Field(min_length=1, max_length=100)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class TransaccionRespaldoItem(BaseModel):
+    id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    fecha: datetime
+    monto: Decimal = Field(
+        gt=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
+    )
+    motivo: str = Field(min_length=1, max_length=255)
+    tipo: Literal["INGRESO", "EGRESO"]
+    cuenta_id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    categoria_id: int = Field(ge=1, le=MAX_SQLITE_ID)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("fecha")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime) -> datetime:
+        return normalizar_fecha_utc(v)
+
+
+class TransferenciaRespaldoItem(BaseModel):
+    id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    fecha: datetime
+    monto: Decimal = Field(
+        gt=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
+    )
+    motivo: str = Field(min_length=1, max_length=255)
+    cuenta_origen_id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    cuenta_destino_id: int = Field(ge=1, le=MAX_SQLITE_ID)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("fecha")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime) -> datetime:
+        return normalizar_fecha_utc(v)
+
+    @model_validator(mode="after")
+    def validar_cuentas_distintas(self):
+        if self.cuenta_origen_id == self.cuenta_destino_id:
+            raise ValueError("La cuenta de origen y destino deben ser diferentes.")
+        return self
+
+
+class PresupuestoRespaldoItem(BaseModel):
+    id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    mes_anio: str = Field(min_length=7, max_length=7, pattern=MES_ANIO_PATTERN)
+    monto_limite: Decimal = Field(
+        gt=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
+    )
+    categoria_id: int = Field(ge=1, le=MAX_SQLITE_ID)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class AhorroRespaldoItem(BaseModel):
+    id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    nombre: str = Field(min_length=1, max_length=100)
+    descripcion: str = Field(default="", max_length=255)
+    icono: str = Field(default="🐷", max_length=16)
+    color: str = Field(default="#10b981", pattern=HEX_COLOR_PATTERN)
+    monto_objetivo: Decimal | None = Field(
+        default=None, gt=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
+    )
+    monto_actual: Decimal = Field(
+        ge=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
+    )
+    creado_en: datetime
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("creado_en")
+    @classmethod
+    def asegurar_creado_utc(cls, v: datetime) -> datetime:
+        return normalizar_fecha_utc(v)
+
+
+class HitoAhorroRespaldoItem(BaseModel):
+    id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    ahorro_id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    titulo: str = Field(min_length=1, max_length=100)
+    monto_hito: Decimal = Field(
+        gt=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
+    )
+    alcanzado_en: datetime | None = None
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("alcanzado_en")
+    @classmethod
+    def asegurar_alcanzado_utc(cls, v: datetime | None) -> datetime | None:
+        return normalizar_fecha_utc(v)
+
+
+class MovimientoAhorroRespaldoItem(BaseModel):
+    id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    ahorro_id: int = Field(ge=1, le=MAX_SQLITE_ID)
+    fecha: datetime
+    tipo: Literal["DEPOSITO", "RETIRO", "USO_GASTO"]
+    monto: Decimal = Field(
+        gt=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
+    )
+    motivo: str = Field(min_length=1, max_length=255)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("fecha")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime) -> datetime:
+        return normalizar_fecha_utc(v)
+
+
+class ConfiguracionIARespaldoItem(BaseModel):
+    activa: bool
+    proveedor: ProveedorIALiteral
+    modelo: str = Field(min_length=1, max_length=100)
+    url_base: str | None = Field(default=None, max_length=255)
+    temperatura: Decimal = Field(ge=0, le=2, max_digits=3, decimal_places=2)
+    max_tokens: int = Field(ge=64, le=8192)
+    contexto_financiero: str = Field(default="", max_length=10000)
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("url_base")
+    @classmethod
+    def validar_url_base(cls, v: str | None) -> str | None:
+        return validar_url_http_opcional(v)
+
+
+class ConteoRespaldo(BaseModel):
+    cuentas: int = Field(ge=0)
+    categorias: int = Field(ge=0)
+    transacciones: int = Field(ge=0)
+    transferencias: int = Field(ge=0)
+    presupuestos: int = Field(ge=0)
+    ahorros: int = Field(default=0, ge=0)
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class MetadataRespaldo(BaseModel):
+    formato: Literal["economytracker-backup"] = "economytracker-backup"
+    version_esquema: Literal[1, 2] = 2
+    alembic_revision: str | None = Field(default=None, max_length=64)
+    exportado_en: datetime
+    incluye_configuracion_ia: bool
+    incluye_preferencias_ui: bool
+    checksum_sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
+    conteo: ConteoRespaldo
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("exportado_en")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime) -> datetime:
+        return normalizar_fecha_utc(v)
+
+
+class DatosRespaldo(BaseModel):
+    cuentas: list[CuentaRespaldoItem]
+    categorias: list[CategoriaRespaldoItem]
+    transacciones: list[TransaccionRespaldoItem]
+    transferencias: list[TransferenciaRespaldoItem]
+    presupuestos: list[PresupuestoRespaldoItem]
+    ahorros: list[AhorroRespaldoItem] = Field(default_factory=list)
+    hitos_ahorro: list[HitoAhorroRespaldoItem] = Field(default_factory=list)
+    movimientos_ahorro: list[MovimientoAhorroRespaldoItem] = Field(default_factory=list)
+    configuracion_ia: ConfiguracionIARespaldoItem | None = None
+    preferencias_ui: PreferenciasUI | None = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class RespaldoCuentaPayload(BaseModel):
+    metadata: MetadataRespaldo
+    datos: DatosRespaldo
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ImportarRespaldoRequest(BaseModel):
+    respaldo: RespaldoCuentaPayload
+    aplicar_configuracion_ia: bool = True
+    aplicar_preferencias_ui: bool = True
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ValidacionRespaldoResponse(BaseModel):
+    valido: bool
+    version_esquema: int
+    alembic_revision: str | None
+    exportado_en: datetime
+    checksum_verificado: bool
+    incluye_configuracion_ia: bool
+    incluye_preferencias_ui: bool
+    conteo: ConteoRespaldo
+    patrimonio_total_respaldo: Decimal
+
+    @field_validator("exportado_en")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime) -> datetime:
+        return normalizar_fecha_utc(v)
+
+
+class ImportacionRespaldoResponse(BaseModel):
+    restaurado: bool
+    conteo: ConteoRespaldo
+    configuracion_ia_aplicada: bool
+    preferencias_ui_aplicadas: bool
+    respaldo_previo_archivo: str
+
+
+# ==========================================
+# ESQUEMAS PARA DIVISAS Y COTIZACIONES (DOLARAPI)
+# ==========================================
+OrigenCotizacionLiteral = Literal[
+    "en_vivo", "cache_fresco", "cache_offline", "sin_datos"
+]
+
+
+class CotizacionDivisaItem(BaseModel):
+    codigo: str = Field(min_length=1, max_length=40)
+    casa: str = Field(min_length=1, max_length=40)
+    nombre: str = Field(min_length=1, max_length=80)
+    moneda: str = Field(min_length=1, max_length=12)
+    compra: Decimal | None = Field(
+        default=None, gt=0, max_digits=14, decimal_places=2
+    )
+    venta: Decimal | None = Field(
+        default=None, gt=0, max_digits=14, decimal_places=2
+    )
+    brecha_oficial_porcentaje: Decimal | None = None
+    fecha_actualizacion: datetime | None = None
+
+    @field_validator("fecha_actualizacion")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime | None) -> datetime | None:
+        return normalizar_fecha_utc(v)
+
+
+class CotizacionIndividualResponse(BaseModel):
+    en_linea: bool
+    desactualizado: bool
+    origen: OrigenCotizacionLiteral
+    ultimo_exito_en: datetime | None = None
+    detalle_estado: str
+    cotizacion: CotizacionDivisaItem
+
+    @field_validator("ultimo_exito_en")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime | None) -> datetime | None:
+        return normalizar_fecha_utc(v)
+
+
+class CotizacionesDivisasResponse(BaseModel):
+    disponible: bool
+    en_linea: bool
+    desactualizado: bool
+    origen: OrigenCotizacionLiteral
+    consultado_en: datetime
+    ultimo_exito_en: datetime | None = None
+    detalle_estado: str
+    dolares: list[CotizacionDivisaItem]
+    monedas: list[CotizacionDivisaItem]
+
+    @field_validator("consultado_en", "ultimo_exito_en")
+    @classmethod
+    def asegurar_fechas_utc(cls, v: datetime | None) -> datetime | None:
+        return normalizar_fecha_utc(v)

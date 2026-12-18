@@ -101,6 +101,7 @@ def preferencias_por_defecto() -> schemas.PreferenciasUI:
             cuenta_predeterminada_id=None,
             categoria_predeterminada_id=None,
         ),
+        dashboard=schemas.tablero_dashboard_por_defecto(),
     )
 
 

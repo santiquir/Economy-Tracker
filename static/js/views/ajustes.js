@@ -1,6 +1,10 @@
 // static/js/views/ajustes.js
 import { api } from "/static/js/api.js";
-import { escapeHtml } from "/static/js/format.js";
+import {
+  escapeHtml,
+  formatearFechaHoraLocal,
+  formatearMoneda,
+} from "/static/js/format.js";
 import {
   aplicarPreferenciasVisuales,
   PRESETS_UI,
@@ -41,7 +45,7 @@ const GRUPOS_COLORES = [
 const ICONOS_RAPIDOS = ["₿", "$", "◈", "⚡", "🏦", "💎", "🚀", "📈"];
 
 const MODELO_SUGERIDO_PROVEEDOR = {
-  gemini: "gemini-2.5-flash",
+  gemini: "gemini-3.5-flash-lite",
   openai_compatible: "gpt-4o-mini",
   ollama: "llama3.2",
 };
@@ -786,8 +790,46 @@ function renderTabUtilidades(panel, prefs, ctx) {
         <section class="card">
           <div class="card-header">
             <div>
+              <h2 class="card-title">Respaldo de Datos de la Cuenta</h2>
+              <span class="card-subtitle">Exportá o restaurá cuentas, categorías, movimientos y presupuestos (sin secretos de .env)</span>
+            </div>
+          </div>
+          <div class="stack-list" style="gap:10px;margin-bottom:14px;">
+            <label class="switch-row" style="cursor:pointer;">
+              <div>
+                <strong>Incluir preferencias visuales</strong>
+                <div class="card-subtitle">Colores, tipografía, marca y utilidades de apariencia</div>
+              </div>
+              <span class="switch">
+                <input type="checkbox" id="chk-respaldo-prefs" checked>
+                <span class="switch-slider"></span>
+              </span>
+            </label>
+            <label class="switch-row" style="cursor:pointer;">
+              <div>
+                <strong>Incluir configuración de IA</strong>
+                <div class="card-subtitle">Proveedor, modelo y contexto financiero (nunca exporta tu API Key)</div>
+              </div>
+              <span class="switch">
+                <input type="checkbox" id="chk-respaldo-ia" checked>
+                <span class="switch-slider"></span>
+              </span>
+            </label>
+          </div>
+          <div class="onboarding-actions">
+            <button type="button" class="btn btn-primary" id="btn-exportar-cuenta">⬇ Exportar datos de la cuenta (.json)</button>
+            <label class="btn btn-secondary" style="cursor:pointer;">
+              ⬆ Importar respaldo de cuenta (.json)
+              <input type="file" id="inp-importar-cuenta" accept="application/json,.json" class="hidden">
+            </label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
               <h2 class="card-title">Respaldo y Restauración de Diseño</h2>
-              <span class="card-subtitle">Exportá o importá tu tema completo en JSON</span>
+              <span class="card-subtitle">Exportá o importá únicamente la apariencia visual en JSON</span>
             </div>
           </div>
           <div class="onboarding-actions">
@@ -823,17 +865,148 @@ function renderTabUtilidades(panel, prefs, ctx) {
     }
   });
 
-  panel.querySelector("#btn-exportar-tema").addEventListener("click", () => {
-    const json = JSON.stringify(ctx.state.preferencias, null, 2);
+  const descargarJson = (objeto, nombreArchivo) => {
+    const json = JSON.stringify(objeto, null, 2);
     const blob = new Blob([json], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "economytracker_tema.json";
+    a.download = nombreArchivo;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  panel.querySelector("#btn-exportar-cuenta").addEventListener("click", async () => {
+    const incluirPrefs = Boolean(panel.querySelector("#chk-respaldo-prefs")?.checked);
+    const incluirIa = Boolean(panel.querySelector("#chk-respaldo-ia")?.checked);
+    try {
+      const respaldo = await api.exportarRespaldo({
+        incluir_preferencias_ui: incluirPrefs,
+        incluir_configuracion_ia: incluirIa,
+      });
+      const fechaHoy = new Date().toISOString().slice(0, 10);
+      descargarJson(respaldo, `economytracker_respaldo_${fechaHoy}.json`);
+      ctx.toast("Respaldo de cuenta exportado correctamente.", "success");
+    } catch (err) {
+      ctx.toast(err.message || "No se pudo exportar el respaldo.", "error");
+    }
+  });
+
+  panel.querySelector("#inp-importar-cuenta").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 10 * 1024 * 1024) {
+        ctx.toast("El archivo supera el límite permitido de 10 MB.", "error");
+        return;
+      }
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const resumen = await api.validarRespaldo(parsed);
+      const c = resumen.conteo;
+
+      ctx.openModal({
+        title: "Confirmar restauración de respaldo",
+        html: `
+          <div class="stack-list" style="gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span class="badge badge-ingreso">Checksum SHA-256 verificado</span>
+              <span class="card-subtitle">Exportado: ${escapeHtml(formatearFechaHoraLocal(resumen.exportado_en))}</span>
+            </div>
+
+            <div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px;">
+              <div style="display:flex;justify-content:space-between;gap:8px;">
+                <span>Patrimonio en respaldo</span>
+                <strong class="monto">${escapeHtml(formatearMoneda(resumen.patrimonio_total_respaldo))}</strong>
+              </div>
+              <div class="card-subtitle">
+                ${c.cuentas} cuentas · ${c.categorias} categorías · ${c.transacciones} transacciones · ${c.transferencias} transferencias · ${c.presupuestos} presupuestos · ${c.ahorros ?? 0} ahorros
+              </div>
+            </div>
+
+            ${
+              resumen.incluye_preferencias_ui
+                ? `
+              <label class="switch-row" style="cursor:pointer;">
+                <div>
+                  <strong>Aplicar preferencias visuales incluidas</strong>
+                  <div class="card-subtitle">Reemplazará tus colores, fuente y marca actuales</div>
+                </div>
+                <span class="switch">
+                  <input type="checkbox" id="chk-aplicar-prefs" checked>
+                  <span class="switch-slider"></span>
+                </span>
+              </label>
+            `
+                : `<div class="card-subtitle">Este respaldo no incluye preferencias visuales.</div>`
+            }
+
+            ${
+              resumen.incluye_configuracion_ia
+                ? `
+              <label class="switch-row" style="cursor:pointer;">
+                <div>
+                  <strong>Aplicar configuración y contexto de IA</strong>
+                  <div class="card-subtitle">No modifica tu variable IA_API_KEY en .env</div>
+                </div>
+                <span class="switch">
+                  <input type="checkbox" id="chk-aplicar-ia" checked>
+                  <span class="switch-slider"></span>
+                </span>
+              </label>
+            `
+                : `<div class="card-subtitle">Este respaldo no incluye configuración de IA.</div>`
+            }
+
+            <div class="ia-response-card" style="border-color:var(--alerta);">
+              <strong>Atención:</strong> Esta acción reemplazará los datos financieros actuales de tu cuenta. Antes de aplicar, se guardará un respaldo automático previo en <code>user_data/backups/</code>.
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" id="btn-cancelar-import-cuenta">Cancelar</button>
+              <button type="button" class="btn btn-danger" id="btn-confirmar-import-cuenta">Restaurar cuenta</button>
+            </div>
+          </div>
+        `,
+        onMount: (bodyEl) => {
+          bodyEl.querySelector("#btn-cancelar-import-cuenta").addEventListener("click", ctx.closeModal);
+          const btnConfirmar = bodyEl.querySelector("#btn-confirmar-import-cuenta");
+          btnConfirmar.addEventListener("click", async () => {
+            btnConfirmar.disabled = true;
+            btnConfirmar.textContent = "Restaurando...";
+            try {
+              const aplicarPrefs = Boolean(bodyEl.querySelector("#chk-aplicar-prefs")?.checked);
+              const aplicarIa = Boolean(bodyEl.querySelector("#chk-aplicar-ia")?.checked);
+              const res = await api.importarRespaldo({
+                respaldo: parsed,
+                aplicar_preferencias_ui: aplicarPrefs,
+                aplicar_configuracion_ia: aplicarIa,
+              });
+              ctx.closeModal();
+              await ctx.refreshAll();
+              ctx.toast(
+                `Cuenta restaurada (${res.conteo.cuentas} cuentas, ${res.conteo.transacciones} movimientos). Respaldo previo: ${res.respaldo_previo_archivo}.`,
+                "success"
+              );
+            } catch (err) {
+              btnConfirmar.disabled = false;
+              btnConfirmar.textContent = "Restaurar cuenta";
+              ctx.toast(err.message || "Error al restaurar el respaldo.", "error");
+            }
+          });
+        },
+      });
+    } catch (err) {
+      ctx.toast(err.message || "El archivo no es un respaldo válido.", "error");
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  panel.querySelector("#btn-exportar-tema").addEventListener("click", () => {
+    descargarJson(ctx.state.preferencias, "economytracker_tema.json");
     ctx.toast("Tema exportado en JSON.", "success");
   });
 

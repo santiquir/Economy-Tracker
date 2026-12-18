@@ -128,6 +128,7 @@ class FrontendEtapa4TestCase(unittest.TestCase):
             ("/static/js/format.js", "javascript"),
             ("/static/js/charts.js", "javascript"),
             ("/static/js/theme.js", "javascript"),
+            ("/static/js/dashboard_widgets.js", "javascript"),
             ("/static/js/views/dashboard.js", "javascript"),
             ("/static/js/views/movimientos.js", "javascript"),
             ("/static/js/views/cuentas_categorias.js", "javascript"),

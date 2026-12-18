@@ -74,6 +74,7 @@ export async function renderIA(container, ctx) {
           <button type="button" class="chip-btn" data-q="">Diagnóstico general del mes</button>
           <button type="button" class="chip-btn" data-q="¿En qué categorías gasté más y dónde puedo recortar este mes?">¿Dónde recortar gastos?</button>
           <button type="button" class="chip-btn" data-q="Evaluá el cumplimiento de mis presupuestos y mi tasa de ahorro frente al mes anterior.">Revisar presupuestos y ahorro</button>
+          <button type="button" class="chip-btn" data-q="Analizá mis metas e hitos de ahorro, mi saldo libre disponible y si estoy tocando ahorros para gastos.">Estado de mis ahorros e hitos</button>
         </div>
 
         <div class="form-field">

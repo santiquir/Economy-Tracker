@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
+from services import ahorros as ahorros_service
 from services import presupuestos as presupuestos_service
 from services.fechas import desplazar_mes, mes_actual_utc, rango_mes_utc
 
@@ -471,6 +472,7 @@ def obtener_dashboard(
         flujo_mensual=flujo_mensual,
         egresos_por_categoria=egresos_por_categoria,
         presupuestos=resumen_presupuestos,
+        ahorros=ahorros_service.obtener_resumen_ahorros(db, mes_anio=mes_efectivo),
         evolucion_mensual=evolucion_mensual,
         ultimas_transacciones=ultimas_tx,
     )

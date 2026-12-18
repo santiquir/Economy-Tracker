@@ -308,6 +308,91 @@ class PreferenciasEtapa5TestCase(unittest.TestCase):
         # Limpiar estado al de fábrica al terminar
         self._request("POST", "/preferencias/reset", {})
 
+    def test_04_tablero_dashboard_widgets_y_validaciones(self) -> None:
+        # 1. Defaults de tablero presentes
+        code, _, raw = self._request("GET", "/preferencias/")
+        self.assertEqual(code, 200)
+        prefs = json.loads(raw.decode("utf-8"))
+        dash = prefs["dashboard"]
+        self.assertTrue(dash["compacto"])
+        self.assertEqual(len(dash["widgets"]), 9)
+        self.assertEqual(dash["widgets"][0]["tipo"], "kpi_patrimonio")
+
+        # 2. Personalizar orden, tamaños, nuevos widgets y config
+        nuevo_tablero = {
+            "compacto": False,
+            "widgets": [
+                {
+                    "id": "w_kpi_ahorro",
+                    "tipo": "kpi_ahorro",
+                    "ancho": "lg",
+                    "config": {"col": 4, "row": 1, "cols": 6, "alto": 180},
+                },
+                {
+                    "id": "w_grafico_evolucion",
+                    "tipo": "grafico_evolucion",
+                    "ancho": "full",
+                    "config": {"meses": 12, "col": 1, "row": 2, "cols": 12},
+                },
+                {"id": "w_patrimonio_tipos", "tipo": "patrimonio_tipos", "ancho": "md", "config": {"col": 1, "row": 3, "cols": 4}},
+                {"id": "w_accesos_rapidos", "tipo": "accesos_rapidos", "ancho": "sm", "config": {"col": 10, "row": 3, "cols": 3}},
+            ],
+        }
+        code, _, raw = self._request("PATCH", "/preferencias/", {"dashboard": nuevo_tablero})
+        self.assertEqual(code, 200, raw.decode("utf-8"))
+        actualizado = json.loads(raw.decode("utf-8"))["dashboard"]
+        self.assertFalse(actualizado["compacto"])
+        self.assertEqual(len(actualizado["widgets"]), 4)
+        self.assertEqual(actualizado["widgets"][1]["config"]["meses"], 12)
+        self.assertEqual(actualizado["widgets"][0]["ancho"], "lg")
+        self.assertEqual(actualizado["widgets"][0]["config"]["col"], 4)
+        self.assertEqual(actualizado["widgets"][0]["config"]["row"], 1)
+        self.assertEqual(actualizado["widgets"][3]["config"]["col"], 10)
+
+        # 3. Rechazos 422 ante IDs duplicados, ancho inválido, claves/objetos inválidos en config
+        bad_boards = [
+            {
+                "compacto": True,
+                "widgets": [
+                    {"id": "dup_1", "tipo": "kpi_patrimonio", "ancho": "sm", "config": {}},
+                    {"id": "dup_1", "tipo": "kpi_ingresos", "ancho": "sm", "config": {}},
+                ],
+            },
+            {
+                "compacto": True,
+                "widgets": [
+                    {"id": "w_1", "tipo": "kpi_patrimonio", "ancho": "gigante", "config": {}},
+                ],
+            },
+            {
+                "compacto": True,
+                "widgets": [
+                    {
+                        "id": "w_1",
+                        "tipo": "kpi_patrimonio",
+                        "ancho": "sm",
+                        "config": {"clave-invalida!": 1},
+                    },
+                ],
+            },
+            {
+                "compacto": True,
+                "widgets": [
+                    {
+                        "id": "w_1",
+                        "tipo": "kpi_patrimonio",
+                        "ancho": "sm",
+                        "config": {"anidado": {"x": 1}},
+                    },
+                ],
+            },
+        ]
+        for bad in bad_boards:
+            code, _, _ = self._request("PATCH", "/preferencias/", {"dashboard": bad})
+            self.assertEqual(code, 422, bad)
+
+        self._request("POST", "/preferencias/reset", {})
+
 
 if __name__ == "__main__":
     unittest.main()

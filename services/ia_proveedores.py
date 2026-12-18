@@ -10,7 +10,7 @@ from urllib import error, parse, request
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
 
 MODELOS_DEFAULT: dict[str, str] = {
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.5-flash-lite",
     "openai_compatible": "gpt-4o-mini",
     "ollama": "llama3.2",
 }

@@ -286,8 +286,9 @@ def analizar_finanzas_con_ia(
         if req.consulta
         else (
             f"Realizá un análisis financiero integral del período {mes_efectivo}, "
-            "destacando situación de liquidez, flujo vs. mes anterior, estado de "
-            "presupuestos y recomendaciones concretas."
+            "destacando situación de liquidez (saldo libre vs. ahorros reservados), "
+            "progreso de metas e hitos de ahorro (y si hubo uso de ahorros para cubrir gastos), "
+            "flujo vs. mes anterior, estado de presupuestos y recomendaciones concretas."
         )
     )
     user_prompt = (

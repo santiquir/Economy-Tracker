@@ -181,7 +181,7 @@ class ConfiguracionIA(Base):
         String(30), nullable=False, default="gemini"
     )
     modelo: Mapped[str] = mapped_column(
-        String(100), nullable=False, default="gemini-2.5-flash"
+        String(100), nullable=False, default="gemini-3.5-flash-lite"
     )
     url_base: Mapped[str | None] = mapped_column(
         String(255), nullable=True, default=None
@@ -254,3 +254,91 @@ class Transferencia(Base):
         back_populates="transferencias_recibidas",
         foreign_keys=[cuenta_destino_id],
     )
+
+
+class Ahorro(Base):
+    __tablename__ = "ahorros"
+
+    __table_args__ = (
+        UniqueConstraint("nombre", name="uq_ahorro_nombre"),
+        CheckConstraint("monto_actual >= 0", name="check_ahorro_monto_no_negativo"),
+        CheckConstraint(
+            "monto_objetivo IS NULL OR monto_objetivo > 0",
+            name="check_ahorro_objetivo_positivo",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    nombre: Mapped[str] = mapped_column(String(100), nullable=False)
+    descripcion: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    icono: Mapped[str] = mapped_column(String(16), nullable=False, default="🐷")
+    color: Mapped[str] = mapped_column(String(7), nullable=False, default="#10b981")
+    monto_objetivo: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 2), nullable=True, default=None
+    )
+    monto_actual: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+    hitos: Mapped[list["HitoAhorro"]] = relationship(
+        back_populates="ahorro",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    movimientos: Mapped[list["MovimientoAhorro"]] = relationship(
+        back_populates="ahorro",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class HitoAhorro(Base):
+    __tablename__ = "hitos_ahorro"
+
+    __table_args__ = (
+        CheckConstraint("monto_hito > 0", name="check_hito_monto_positivo"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    ahorro_id: Mapped[int] = mapped_column(
+        ForeignKey("ahorros.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    titulo: Mapped[str] = mapped_column(String(100), nullable=False)
+    monto_hito: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    alcanzado_en: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+
+    ahorro: Mapped["Ahorro"] = relationship(back_populates="hitos")
+
+
+class MovimientoAhorro(Base):
+    __tablename__ = "movimientos_ahorro"
+
+    __table_args__ = (
+        CheckConstraint(
+            "tipo IN ('DEPOSITO', 'RETIRO', 'USO_GASTO')",
+            name="check_movimiento_ahorro_tipo",
+        ),
+        CheckConstraint("monto > 0", name="check_movimiento_ahorro_positivo"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    ahorro_id: Mapped[int] = mapped_column(
+        ForeignKey("ahorros.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    fecha: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    tipo: Mapped[str] = mapped_column(String(20), nullable=False)
+    monto: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    motivo: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    ahorro: Mapped["Ahorro"] = relationship(back_populates="movimientos")

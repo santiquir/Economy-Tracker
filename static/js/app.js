@@ -11,6 +11,7 @@ import {
   setMoneda,
 } from "/static/js/format.js";
 import { aplicarPreferenciasVisuales } from "/static/js/theme.js";
+import { renderAhorros } from "/static/js/views/ahorros.js";
 import { renderAjustes } from "/static/js/views/ajustes.js";
 import { renderCuentasCategorias } from "/static/js/views/cuentas_categorias.js";
 import { renderDashboard } from "/static/js/views/dashboard.js";
@@ -35,6 +36,7 @@ const TITULOS_VISTAS = {
   movimientos: "Movimientos",
   cuentas: "Cuentas y Categorías",
   presupuestos: "Presupuestos",
+  ahorros: "Ahorros",
   ia: "Asistente IA",
   ajustes: "Ajustes",
 };
@@ -44,11 +46,20 @@ const RENDERERS_VISTAS = {
   movimientos: renderMovimientos,
   cuentas: renderCuentasCategorias,
   presupuestos: renderPresupuestos,
+  ahorros: renderAhorros,
   ia: renderIA,
   ajustes: renderAjustes,
 };
 
-const ATAJOS_VISTAS = ["dashboard", "movimientos", "cuentas", "presupuestos", "ia", "ajustes"];
+const ATAJOS_VISTAS = [
+  "dashboard",
+  "movimientos",
+  "cuentas",
+  "presupuestos",
+  "ahorros",
+  "ia",
+  "ajustes",
+];
 
 const state = {
   vistaActual: "dashboard",
@@ -56,10 +67,12 @@ const state = {
   mesSeleccionado: mesActualUTC(),
   cuentas: [],
   categorias: [],
+  resumenAhorros: null,
   estadoIA: null,
   historialIA: [],
   preferencias: null,
   pendienteAnalisisDesdeDashboard: false,
+  pizarraEditando: false,
 };
 
 const dom = {
@@ -202,11 +215,12 @@ async function guardarPreferencias(parcial) {
 }
 
 async function refreshCatalogs() {
-  const [cuentasRes, categoriasRes, estadoIaRes, prefsRes] = await Promise.allSettled([
+  const [cuentasRes, categoriasRes, estadoIaRes, prefsRes, ahorrosRes] = await Promise.allSettled([
     api.listarCuentas(),
     api.listarCategorias(),
     api.estadoIA(),
     api.obtenerPreferencias(),
+    api.resumenAhorros({ mes_anio: state.mesSeleccionado }),
   ]);
   if (cuentasRes.status === "fulfilled") state.cuentas = cuentasRes.value || [];
   if (categoriasRes.status === "fulfilled") state.categorias = categoriasRes.value || [];
@@ -218,6 +232,9 @@ async function refreshCatalogs() {
     state.preferencias = prefsRes.value;
     aplicarPreferenciasVisuales(prefsRes.value);
     sincronizarControlesTopbar();
+  }
+  if (ahorrosRes.status === "fulfilled") {
+    state.resumenAhorros = ahorrosRes.value;
   }
 }
 
@@ -396,6 +413,8 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
             </div>
           </div>
 
+          <div id="nm-ahorro-alert" class="form-field full hidden"></div>
+
           <div class="form-field full form-actions">
             <button type="button" class="btn btn-secondary" id="btn-cancel-nm">Cancelar</button>
             <button type="submit" class="btn btn-primary">Guardar movimiento</button>
@@ -408,17 +427,61 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
       const trFields = bodyEl.querySelector("#nm-tr-fields");
       const selOrigen = bodyEl.querySelector("#nm-origen");
       const selDestino = bodyEl.querySelector("#nm-destino");
+      const inpMonto = bodyEl.querySelector("#nm-monto");
+      const alertAhorroEl = bodyEl.querySelector("#nm-ahorro-alert");
       if (state.cuentas.length > 1 && selDestino && selOrigen) {
         const idxDistinto = state.cuentas.findIndex((c) => c.id !== Number(selOrigen.value));
         selDestino.selectedIndex = idxDistinto >= 0 ? idxDistinto : 1;
       }
 
+      const actualizarAlertaAhorros = () => {
+        if (!alertAhorroEl) return;
+        const resAh = state.resumenAhorros;
+        const totalAh = Number(resAh?.total_ahorrado || 0);
+        const libre = Number(resAh?.saldo_libre_disponible || 0);
+        const montoNum = Number(inpMonto?.value || 0);
+
+        if (tipoActual !== "EGRESO" || totalAh <= 0) {
+          alertAhorroEl.classList.add("hidden");
+          alertAhorroEl.innerHTML = "";
+          return;
+        }
+
+        if (libre <= 0) {
+          alertAhorroEl.classList.remove("hidden");
+          alertAhorroEl.innerHTML = `
+            <div class="warning-banner">
+              <div>
+                <strong>⚠️ Tu saldo libre está en ${escapeHtml(formatearMoneda(0))}:</strong>
+                todo tu dinero actual (${escapeHtml(formatearMoneda(totalAh))}) está reservado en tus ahorros. Si registrás este gasto, se descontará de tus ahorros.
+              </div>
+            </div>
+          `;
+        } else if (montoNum > libre) {
+          const dif = montoNum - libre;
+          alertAhorroEl.classList.remove("hidden");
+          alertAhorroEl.innerHTML = `
+            <div class="warning-banner">
+              <div>
+                <strong>⚠️ Vas a tocar tus ahorros:</strong>
+                tu saldo libre es <strong>${escapeHtml(formatearMoneda(libre))}</strong>. Este gasto usará <strong>${escapeHtml(formatearMoneda(dif))}</strong> de tus ahorros.
+              </div>
+            </div>
+          `;
+        } else {
+          alertAhorroEl.classList.add("hidden");
+          alertAhorroEl.innerHTML = "";
+        }
+      };
+
       const actualizarCampos = () => {
         const esTr = tipoActual === "TRANSFERENCIA";
         txFields.classList.toggle("hidden", esTr);
         trFields.classList.toggle("hidden", !esTr);
+        actualizarAlertaAhorros();
       };
       actualizarCampos();
+      inpMonto?.addEventListener("input", actualizarAlertaAhorros);
 
       bodyEl.querySelectorAll("#nm-kind button").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -451,30 +514,137 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
               cuenta_origen_id: origen,
               cuenta_destino_id: destino,
             });
+            closeModal();
             toast("Transferencia registrada.", "success");
+            await refreshAll();
           } else {
             if (state.categorias.length === 0) {
               toast("Primero creá o cargá categorías para registrar transacciones.", "warn");
               return;
             }
-            await api.crearTransaccion({
+            const baseTx = {
               monto,
               motivo,
               fecha,
               tipo: tipoActual,
               cuenta_id: Number(bodyEl.querySelector("#nm-cuenta").value),
               categoria_id: Number(bodyEl.querySelector("#nm-cat").value),
-            });
-            toast(`${tipoActual === "INGRESO" ? "Ingreso" : "Egreso"} registrado.`, "success");
+            };
+            const res = await ejecutarConConfirmacionAhorros(({ confirmar_uso_ahorros, ahorro_origen_id }) =>
+              api.crearTransaccion({
+                ...baseTx,
+                confirmar_uso_ahorros,
+                ahorro_origen_id,
+              })
+            );
+            if (!res.confirmado) return;
+            closeModal();
+            toast(
+              res.usoAhorros
+                ? `${tipoActual === "INGRESO" ? "Ingreso" : "Egreso"} registrado (descontado de ahorros).`
+                : `${tipoActual === "INGRESO" ? "Ingreso" : "Egreso"} registrado.`,
+              res.usoAhorros ? "warn" : "success"
+            );
+            await refreshAll();
           }
-          closeModal();
-          await refreshAll();
         } catch (err) {
           toast(err.message, "error");
         }
       });
     },
   });
+}
+
+async function ejecutarConConfirmacionAhorros(operacionFn) {
+  try {
+    const resultado = await operacionFn({
+      confirmar_uso_ahorros: false,
+      ahorro_origen_id: null,
+    });
+    return { confirmado: true, usoAhorros: false, resultado };
+  } catch (err) {
+    const det = err?.data?.detail;
+    if (err?.status !== 409 || !det || det.codigo !== "ADVERTENCIA_USO_AHORROS") {
+      throw err;
+    }
+
+    const disponibles = Array.isArray(det.ahorros_disponibles) ? det.ahorros_disponibles : [];
+    return new Promise((resolve, reject) => {
+      const opcionesHtml = disponibles
+        .map(
+          (a) =>
+            `<option value="${a.id}">${escapeHtml(a.icono || "🐷")} ${escapeHtml(a.nombre)} (${escapeHtml(formatearMoneda(a.monto_actual))})</option>`
+        )
+        .join("");
+
+      openModal({
+        title: "⚠️ Vas a gastar tus ahorros",
+        html: `
+          <div class="stack-list" style="gap:12px;">
+            <div class="warning-banner">
+              <div>
+                <strong>Saldo libre insuficiente.</strong> Lo único que te queda de respaldo está guardado en tus ahorros.
+              </div>
+            </div>
+            <div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px;">
+              <div style="display:flex;justify-content:space-between;gap:8px;">
+                <span>Total reservado en ahorros</span>
+                <strong class="monto">${escapeHtml(formatearMoneda(det.total_ahorrado))}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:8px;">
+                <span>Patrimonio luego del gasto</span>
+                <strong class="monto">${escapeHtml(formatearMoneda(det.patrimonio_resultante))}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:8px;">
+                <span>Monto que se tomará de ahorros</span>
+                <strong class="monto text-egreso">-${escapeHtml(formatearMoneda(det.monto_faltante_ahorros))}</strong>
+              </div>
+            </div>
+            ${
+              disponibles.length > 0
+                ? `
+              <div class="form-field">
+                <label for="ahorro-warn-origen">¿De qué ahorro querés tomarlo primero?</label>
+                <select id="ahorro-warn-origen" class="input">
+                  <option value="">Automático (priorizar ahorros sin meta fija)</option>
+                  ${opcionesHtml}
+                </select>
+              </div>
+            `
+                : ""
+            }
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" id="btn-warn-ahorro-cancel">Cancelar operación</button>
+              <button type="button" class="btn btn-danger" id="btn-warn-ahorro-ok">Sí, usar mis ahorros</button>
+            </div>
+          </div>
+        `,
+        onMount: (bodyEl) => {
+          bodyEl.querySelector("#btn-warn-ahorro-cancel")?.addEventListener("click", () => {
+            closeModal();
+            resolve({ confirmado: false, usoAhorros: false, resultado: null });
+          });
+          const btnOk = bodyEl.querySelector("#btn-warn-ahorro-ok");
+          btnOk?.addEventListener("click", async () => {
+            btnOk.disabled = true;
+            btnOk.textContent = "Aplicando...";
+            const selVal = bodyEl.querySelector("#ahorro-warn-origen")?.value;
+            const origenId = selVal ? Number(selVal) : null;
+            try {
+              const resultado = await operacionFn({
+                confirmar_uso_ahorros: true,
+                ahorro_origen_id: origenId,
+              });
+              resolve({ confirmado: true, usoAhorros: true, resultado });
+            } catch (err2) {
+              closeModal();
+              reject(err2);
+            }
+          });
+        },
+      });
+    });
+  }
 }
 
 function analizarMesDesdeDashboard() {
@@ -494,8 +664,9 @@ function abrirAyudaAtajos() {
         <div class="shortcut-item"><span>Movimientos</span><span class="kbd">2</span></div>
         <div class="shortcut-item"><span>Cuentas y Categorías</span><span class="kbd">3</span></div>
         <div class="shortcut-item"><span>Presupuestos</span><span class="kbd">4</span></div>
-        <div class="shortcut-item"><span>Asistente IA</span><span class="kbd">5</span></div>
-        <div class="shortcut-item"><span>Ajustes</span><span class="kbd">6</span></div>
+        <div class="shortcut-item"><span>Ahorros</span><span class="kbd">5</span></div>
+        <div class="shortcut-item"><span>Asistente IA</span><span class="kbd">6</span></div>
+        <div class="shortcut-item"><span>Ajustes</span><span class="kbd">7</span></div>
       </div>
       <div class="form-actions" style="margin-top:16px;">
         <button type="button" class="btn btn-primary" id="btn-cerrar-atajos">Entendido</button>
@@ -535,6 +706,7 @@ const ctx = {
   guardarPreferencias,
   recargarPreferencias,
   sincronizarControlesTopbar,
+  ejecutarConConfirmacionAhorros,
 };
 
 function resolverVistaDesdeHash() {
@@ -621,7 +793,7 @@ async function init() {
     } else if (e.key === "?") {
       e.preventDefault();
       abrirAyudaAtajos();
-    } else if (/^[1-6]$/.test(e.key)) {
+    } else if (/^[1-7]$/.test(e.key)) {
       const destino = ATAJOS_VISTAS[Number(e.key) - 1];
       if (destino === "ia" && document.body.classList.contains("ia-hidden")) return;
       e.preventDefault();

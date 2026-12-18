@@ -59,6 +59,8 @@ async function request(path, { method = "GET", body = undefined, params = undefi
           .join(" | ");
       } else if (typeof data.detail === "string") {
         mensaje = data.detail;
+      } else if (data.detail && typeof data.detail.mensaje === "string") {
+        mensaje = data.detail.mensaje;
       }
     }
     const err = new Error(mensaje);
@@ -89,7 +91,7 @@ export const api = {
   listarTransacciones: (params) => request("/transacciones/", { params }),
   crearTransaccion: (payload) => request("/transacciones/", { method: "POST", body: payload }),
   actualizarTransaccion: (id, payload) => request(`/transacciones/${id}`, { method: "PATCH", body: payload }),
-  eliminarTransaccion: (id) => request(`/transacciones/${id}`, { method: "DELETE" }),
+  eliminarTransaccion: (id, params) => request(`/transacciones/${id}`, { method: "DELETE", params }),
 
   // Transferencias
   listarTransferencias: (params) => request("/transferencias/", { params }),
@@ -127,4 +129,30 @@ export const api = {
       method: "POST",
       body: { destino, contenido_base64: contenidoBase64 },
     }),
+
+  // Respaldo y Restauración de Cuenta
+  exportarRespaldo: (params) => request("/respaldo/exportar", { params }),
+  validarRespaldo: (payload) => request("/respaldo/validar", { method: "POST", body: payload }),
+  importarRespaldo: (payload) => request("/respaldo/importar", { method: "POST", body: payload }),
+
+  // Divisas y Cotizaciones (DolarApi con respaldo offline)
+  cotizacionesDivisas: (params) => request("/divisas/cotizaciones", { params }),
+  dolarPorCasa: (casa, params) =>
+    request(`/divisas/dolares/${encodeURIComponent(casa)}`, { params }),
+
+  // Ahorros, Metas e Hitos
+  resumenAhorros: (params) => request("/ahorros/resumen", { params }),
+  listarAhorros: () => request("/ahorros/"),
+  obtenerAhorro: (id) => request(`/ahorros/${id}`),
+  crearAhorro: (payload) => request("/ahorros/", { method: "POST", body: payload }),
+  actualizarAhorro: (id, payload) => request(`/ahorros/${id}`, { method: "PATCH", body: payload }),
+  eliminarAhorro: (id) => request(`/ahorros/${id}`, { method: "DELETE" }),
+  listarMovimientosAhorro: (id, params) => request(`/ahorros/${id}/movimientos`, { params }),
+  crearMovimientoAhorro: (id, payload) =>
+    request(`/ahorros/${id}/movimientos`, { method: "POST", body: payload }),
+  crearHitoAhorro: (id, payload) => request(`/ahorros/${id}/hitos`, { method: "POST", body: payload }),
+  actualizarHitoAhorro: (id, hitoId, payload) =>
+    request(`/ahorros/${id}/hitos/${hitoId}`, { method: "PATCH", body: payload }),
+  eliminarHitoAhorro: (id, hitoId) =>
+    request(`/ahorros/${id}/hitos/${hitoId}`, { method: "DELETE" }),
 };
