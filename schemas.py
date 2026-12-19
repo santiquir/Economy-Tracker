@@ -1273,3 +1273,234 @@ class CotizacionesDivisasResponse(BaseModel):
     @classmethod
     def asegurar_fechas_utc(cls, v: datetime | None) -> datetime | None:
         return normalizar_fecha_utc(v)
+
+
+# ==========================================
+# ESQUEMAS PARA ACTUALIZACIONES DESDE GITHUB
+# ==========================================
+REPO_GITHUB_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
+RAMA_GIT_PATTERN = re.compile(r"^[A-Za-z0-9._/-]{1,120}$")
+COMMIT_SHA_PATTERN = re.compile(r"^[0-9a-fA-F]{7,40}$")
+
+
+def normalizar_repo_github(v: str) -> str:
+    """Valida y normaliza 'owner/repo' o una URL https://github.com/owner/repo(/tree/...)."""
+    if not isinstance(v, str):
+        raise ValueError("El repositorio debe ser texto.")
+    limpio = v.strip()
+    if not limpio:
+        raise ValueError("El repositorio no puede estar vacío.")
+
+    if "://" in limpio:
+        parsed = urlparse(limpio)
+        if parsed.scheme != "https" or parsed.netloc.lower() not in (
+            "github.com",
+            "www.github.com",
+        ):
+            raise ValueError(
+                "Solo se permiten URLs HTTPS de github.com o formato 'owner/repo'."
+            )
+        if parsed.query or parsed.fragment or parsed.params:
+            raise ValueError("La URL de GitHub no debe incluir parámetros ni fragmentos.")
+        partes = [p for p in parsed.path.split("/") if p]
+        if len(partes) < 2:
+            raise ValueError("La URL de GitHub debe incluir usuario y repositorio.")
+        owner, repo = partes[0], partes[1]
+    else:
+        partes = limpio.split("/")
+        if len(partes) != 2:
+            raise ValueError("Usá el formato 'usuario/repositorio' o una URL de GitHub.")
+        owner, repo = partes[0], partes[1]
+
+    if repo.lower().endswith(".git"):
+        repo = repo[:-4]
+
+    if owner in (".", "..") or repo in (".", "..") or not owner or not repo:
+        raise ValueError("Nombre de usuario o repositorio inválido.")
+    if owner.startswith("-") or repo.startswith("-"):
+        raise ValueError("Nombre de usuario o repositorio inválido.")
+
+    slug = f"{owner}/{repo}"
+    if not REPO_GITHUB_PATTERN.fullmatch(slug):
+        raise ValueError("El repositorio contiene caracteres no permitidos.")
+    return slug
+
+
+def validar_rama_git(v: str) -> str:
+    """Valida un nombre de rama Git seguro (sin inyección de flags ni traversal)."""
+    if not isinstance(v, str):
+        raise ValueError("La rama debe ser texto.")
+    limpia = v.strip()
+    if not limpia:
+        raise ValueError("La rama no puede estar vacía.")
+    if limpia == "@" or limpia.startswith("-") or limpia.startswith("/") or limpia.endswith("/") or limpia.endswith("."):
+        raise ValueError("Nombre de rama Git inválido.")
+    if (
+        ".." in limpia
+        or "//" in limpia
+        or "/." in limpia
+        or "@{" in limpia
+        or "\\" in limpia
+        or limpia.endswith(".lock")
+    ):
+        raise ValueError("Nombre de rama Git inválido.")
+    if not RAMA_GIT_PATTERN.fullmatch(limpia):
+        raise ValueError("La rama contiene caracteres no permitidos.")
+    return limpia
+
+
+def validar_commit_sha_opcional(v: str | None) -> str | None:
+    if v is None:
+        return None
+    limpio = v.strip().lower()
+    if limpio == "":
+        return None
+    if not COMMIT_SHA_PATTERN.fullmatch(limpio):
+        raise ValueError("El hash de commit debe ser hexadecimal de 7 a 40 caracteres.")
+    return limpio
+
+
+class ConfiguracionActualizacion(BaseModel):
+    repo: str = "santiquir/Economy-Tracker"
+    rama: str = "main"
+    chequeo_automatico: bool = True
+    intervalo_minutos: int = Field(default=30, ge=5, le=1440)
+    commit_omitido: str | None = None
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("repo")
+    @classmethod
+    def _val_repo(cls, v: str) -> str:
+        return normalizar_repo_github(v)
+
+    @field_validator("rama")
+    @classmethod
+    def _val_rama(cls, v: str) -> str:
+        return validar_rama_git(v)
+
+    @field_validator("commit_omitido")
+    @classmethod
+    def _val_commit(cls, v: str | None) -> str | None:
+        return validar_commit_sha_opcional(v)
+
+
+class ConfiguracionActualizacionUpdate(BaseModel):
+    repo: str | None = None
+    rama: str | None = None
+    chequeo_automatico: bool | None = None
+    intervalo_minutos: int | None = Field(default=None, ge=5, le=1440)
+    commit_omitido: str | None = None
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("repo")
+    @classmethod
+    def _val_repo(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return normalizar_repo_github(v)
+
+    @field_validator("rama")
+    @classmethod
+    def _val_rama(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return validar_rama_git(v)
+
+    @field_validator("commit_omitido")
+    @classmethod
+    def _val_commit(cls, v: str | None) -> str | None:
+        return validar_commit_sha_opcional(v)
+
+    @model_validator(mode="after")
+    def validar_campos(self):
+        if not self.model_fields_set:
+            raise ValueError("Debe enviar al menos un campo para actualizar.")
+        for campo in self.model_fields_set:
+            if campo != "commit_omitido" and getattr(self, campo) is None:
+                raise ValueError(f"El campo '{campo}' no puede ser nulo.")
+        return self
+
+
+class CommitPendienteItem(BaseModel):
+    sha: str
+    fecha: datetime | None = None
+    autor: str
+    mensaje: str
+
+    @field_validator("fecha")
+    @classmethod
+    def asegurar_fecha_utc(cls, v: datetime | None) -> datetime | None:
+        return normalizar_fecha_utc(v)
+
+
+EstadoActualizacionLiteral = Literal[
+    "actualizado",
+    "actualizacion_disponible",
+    "requiere_autenticacion",
+    "sin_conexion",
+    "rama_no_encontrada",
+    "entorno_no_git",
+    "desactivado",
+]
+
+
+class EstadoActualizacionResponse(BaseModel):
+    version_actual: str
+    version_remota: str | None = None
+    repo: str
+    rama: str
+    chequeo_automatico: bool
+    intervalo_minutos: int
+    es_repositorio_git: bool
+    token_github_configurado: bool
+    cambios_locales_detectados: bool
+    archivos_locales_modificados: list[str]
+    commit_local: str | None = None
+    commit_local_corto: str | None = None
+    commit_local_fecha: datetime | None = None
+    commit_local_mensaje: str | None = None
+    commit_remoto: str | None = None
+    commit_remoto_corto: str | None = None
+    commit_remoto_fecha: datetime | None = None
+    commit_remoto_mensaje: str | None = None
+    commits_pendientes: int = 0
+    commits_locales_adelantados: int = 0
+    actualizacion_disponible: bool = False
+    aviso_activo: bool = False
+    commit_omitido: str | None = None
+    puede_actualizar_automaticamente: bool = False
+    estado: EstadoActualizacionLiteral
+    detalle: str
+    ultima_verificacion: datetime | None = None
+    historial_pendiente: list[CommitPendienteItem] = Field(default_factory=list)
+
+    @field_validator("commit_local_fecha", "commit_remoto_fecha", "ultima_verificacion")
+    @classmethod
+    def asegurar_fechas_utc(cls, v: datetime | None) -> datetime | None:
+        return normalizar_fecha_utc(v)
+
+
+class AplicarActualizacionRequest(BaseModel):
+    guardar_cambios_locales_en_stash: bool = False
+    instalar_dependencias: bool = True
+    reiniciar_servidor: bool = True
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class AplicarActualizacionResponse(BaseModel):
+    actualizado: bool
+    ya_estaba_actualizado: bool
+    version_anterior: str
+    version_nueva: str
+    commit_anterior: str | None = None
+    commit_nuevo: str | None = None
+    commits_aplicados: int = 0
+    respaldo_previo_archivo: str | None = None
+    stash_creado: bool = False
+    dependencias_actualizadas: bool = False
+    migraciones_aplicadas: str | None = None
+    reinicio_programado: bool = False
+    detalle: str

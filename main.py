@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 import models  # noqa: F401
 from database import engine
 from routers import (
+    actualizaciones,
     ahorros,
     categorias,
     cuentas,
@@ -21,6 +22,7 @@ from routers import (
     transferencias,
 )
 from services.migraciones import ejecutar_migraciones
+from version import APP_VERSION
 
 
 @asynccontextmanager
@@ -33,7 +35,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="API de Finanzas Personales",
     description="Backend local para seguimiento financiero y análisis con IA",
-    version="1.4.0",
+    version=APP_VERSION,
     lifespan=lifespan,
 )
 
@@ -51,6 +53,7 @@ app.include_router(ia.router)
 app.include_router(preferencias.router)
 app.include_router(respaldo.router)
 app.include_router(divisas.router)
+app.include_router(actualizaciones.router)
 
 
 @app.get("/", include_in_schema=False)

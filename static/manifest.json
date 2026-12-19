@@ -1,0 +1,18 @@
+{
+  "name": "EconomyTracker — Finanzas Personales",
+  "short_name": "EconomyTracker",
+  "description": "Control financiero personal local-first con tablero de widgets, metas de ahorro, cotizaciones en vivo y análisis opcional con IA.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f141c",
+  "theme_color": "#0f141c",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

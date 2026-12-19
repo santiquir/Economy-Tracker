@@ -69,6 +69,7 @@ const state = {
   categorias: [],
   resumenAhorros: null,
   estadoIA: null,
+  estadoActualizacion: null,
   historialIA: [],
   preferencias: null,
   pendienteAnalisisDesdeDashboard: false,
@@ -95,6 +96,9 @@ const dom = {
   healthDot: document.getElementById("health-dot"),
   healthText: document.getElementById("health-text"),
   sidebarIaDot: document.getElementById("sidebar-ia-dot"),
+  sidebarUpdateDot: document.getElementById("sidebar-update-dot"),
+  topbarUpdateDot: document.getElementById("topbar-update-dot"),
+  updateNoticeBanner: document.getElementById("update-notice-banner"),
 };
 
 function toast(mensaje, tipo = "info") {
@@ -195,6 +199,99 @@ async function verificarHealth() {
   } catch {
     dom.healthDot.className = "status-dot status-warn";
     dom.healthText.textContent = "Sin conexión";
+  }
+}
+
+function leerUpdatePospuesto() {
+  try {
+    return sessionStorage.getItem("et_update_pospuesto") || "";
+  } catch {
+    return "";
+  }
+}
+
+function guardarUpdatePospuesto(sha) {
+  try {
+    if (sha) sessionStorage.setItem("et_update_pospuesto", sha);
+    else sessionStorage.removeItem("et_update_pospuesto");
+  } catch {
+    // Ignorar en modo privado o sin cuota
+  }
+}
+
+function renderBannerActualizacion() {
+  const est = state.estadoActualizacion;
+  const banner = dom.updateNoticeBanner;
+  const hayDisp = Boolean(est && est.actualizacion_disponible);
+
+  dom.sidebarUpdateDot?.classList.toggle("hidden", !hayDisp);
+  dom.topbarUpdateDot?.classList.toggle("hidden", !hayDisp);
+
+  if (!banner) return;
+  if (!est || !est.aviso_activo || !est.commit_remoto) {
+    banner.classList.add("hidden");
+    banner.innerHTML = "";
+    return;
+  }
+
+  if (leerUpdatePospuesto() === est.commit_remoto) {
+    banner.classList.add("hidden");
+    banner.innerHTML = "";
+    return;
+  }
+
+  const verTxt = est.version_remota ? `v${est.version_remota}` : est.commit_remoto_corto || "nueva versión";
+  const cantTxt = `${est.commits_pendientes} ${est.commits_pendientes === 1 ? "cambio nuevo" : "cambios nuevos"}`;
+  banner.innerHTML = `
+    <div class="update-banner-info">
+      <span style="font-size:18px;" aria-hidden="true">🚀</span>
+      <div>
+        <strong>Nueva actualización disponible (${escapeHtml(verTxt)})</strong>
+        <span class="card-subtitle"> · ${escapeHtml(cantTxt)} en <code>${escapeHtml(est.rama)}</code> (opcional)</span>
+      </div>
+    </div>
+    <div class="update-banner-actions">
+      <button type="button" class="btn btn-primary btn-sm" id="btn-upd-ver">Ver novedades / Actualizar</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-upd-tarde">Más tarde</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-upd-omitir" title="No volver a avisar para esta versión">Omitir esta versión</button>
+    </div>
+  `;
+  banner.classList.remove("hidden");
+
+  banner.querySelector("#btn-upd-ver")?.addEventListener("click", () => {
+    irAAjustes("actualizaciones");
+  });
+
+  banner.querySelector("#btn-upd-tarde")?.addEventListener("click", () => {
+    guardarUpdatePospuesto(est.commit_remoto);
+    banner.classList.add("hidden");
+    toast("Recordatorio pospuesto para esta sesión.", "info");
+  });
+
+  banner.querySelector("#btn-upd-omitir")?.addEventListener("click", async () => {
+    try {
+      await api.actualizarConfiguracionActualizacion({ commit_omitido: est.commit_remoto });
+      state.estadoActualizacion = {
+        ...est,
+        commit_omitido: est.commit_remoto,
+        aviso_activo: false,
+      };
+      renderBannerActualizacion();
+      toast("Versión omitida. Te avisaremos cuando salga una nueva.", "info");
+    } catch (err) {
+      toast(err.message || "No se pudo omitir la versión.", "error");
+    }
+  });
+}
+
+async function verificarAvisoActualizacion({ forzar = false } = {}) {
+  try {
+    const est = await api.estadoActualizacion(forzar ? { forzar: true } : undefined);
+    state.estadoActualizacion = est;
+    renderBannerActualizacion();
+    return est;
+  } catch {
+    return null;
   }
 }
 
@@ -707,6 +804,8 @@ const ctx = {
   recargarPreferencias,
   sincronizarControlesTopbar,
   ejecutarConConfirmacionAhorros,
+  verificarAvisoActualizacion,
+  renderBannerActualizacion,
 };
 
 function resolverVistaDesdeHash() {
@@ -809,6 +908,7 @@ async function init() {
   state.vistaActual = resolverVistaDesdeHash();
   await Promise.all([verificarHealth(), refreshCatalogs()]);
   await renderVistaActual();
+  verificarAvisoActualizacion();
 }
 
 init();

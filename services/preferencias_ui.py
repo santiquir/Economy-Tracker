@@ -107,7 +107,9 @@ def preferencias_por_defecto() -> schemas.PreferenciasUI:
 
 def _escribir_atomico_bytes(destino: Path, contenido: bytes) -> None:
     destino.parent.mkdir(parents=True, exist_ok=True)
-    tmp = destino.with_name(f".{destino.name}.{os.getpid()}.tmp")
+    tmp = destino.with_name(
+        f".{destino.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+    )
     tmp.write_bytes(contenido)
     os.replace(tmp, destino)
 

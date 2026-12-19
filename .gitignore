@@ -9,3 +9,4 @@ __pycache__/
 *.sqlite3
 .vscode/
 user_data/
+docker_data/

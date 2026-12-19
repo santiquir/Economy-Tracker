@@ -91,6 +91,8 @@ export async function renderAjustes(container, ctx) {
 
   const prefs = state.preferencias;
 
+  const hayUpdate = Boolean(state.estadoActualizacion?.actualizacion_disponible);
+
   container.innerHTML = `
     <div class="view-header">
       <div class="tabs" id="ajustes-tabs">
@@ -98,6 +100,9 @@ export async function renderAjustes(container, ctx) {
         <button type="button" class="tab-btn ${tabActiva === "marca" ? "active" : ""}" data-tab="marca">Identidad y Marca</button>
         <button type="button" class="tab-btn ${tabActiva === "ia" ? "active" : ""}" data-tab="ia">Inteligencia Artificial</button>
         <button type="button" class="tab-btn ${tabActiva === "utilidades" ? "active" : ""}" data-tab="utilidades">Utilidades y Respaldo</button>
+        <button type="button" class="tab-btn ${tabActiva === "actualizaciones" ? "active" : ""}" data-tab="actualizaciones">
+          Actualizaciones${hayUpdate ? ` <span class="badge badge-alerta" style="margin-left:4px;">Nueva</span>` : ""}
+        </button>
       </div>
     </div>
     <div id="ajustes-panel"></div>
@@ -118,6 +123,8 @@ export async function renderAjustes(container, ctx) {
     renderTabMarca(panel, prefs, ctx);
   } else if (tabActiva === "ia") {
     await renderTabIA(panel, ctx);
+  } else if (tabActiva === "actualizaciones") {
+    await renderTabActualizaciones(panel, ctx);
   } else {
     renderTabUtilidades(panel, prefs, ctx);
   }
@@ -1058,5 +1065,372 @@ function renderTabUtilidades(panel, prefs, ctx) {
         });
       },
     });
+  });
+}
+
+const BADGE_ESTADO_ACTUALIZACION = {
+  actualizado: { texto: "Al día", cls: "badge-ingreso" },
+  actualizacion_disponible: { texto: "Actualización disponible", cls: "badge-alerta" },
+  requiere_autenticacion: { texto: "Requiere autenticación", cls: "badge-egreso" },
+  sin_conexion: { texto: "Sin conexión", cls: "badge-neutral" },
+  rama_no_encontrada: { texto: "Rama no encontrada", cls: "badge-egreso" },
+  entorno_no_git: { texto: "Modo solo aviso (sin Git)", cls: "badge-neutral" },
+  desactivado: { texto: "Chequeo desactivado", cls: "badge-neutral" },
+};
+
+function parsearUrlGithubCliente(raw) {
+  const txt = String(raw || "").trim();
+  const match = txt.match(/^https?:\/\/(?:www\.)?github\.com\/([^/\s]+)\/([^/\s#?]+)(?:\/tree\/([^#?\s]+))?/i);
+  if (!match) return null;
+  const repo = `${match[1]}/${match[2].replace(/\.git$/i, "")}`;
+  const rama = match[3] ? match[3].replace(/\/+$/, "") : null;
+  return { repo, rama };
+}
+
+async function esperarReconexionServidor(ctx) {
+  for (let intento = 0; intento < 30; intento++) {
+    await new Promise((r) => setTimeout(r, 1200));
+    try {
+      await api.health();
+      ctx.toast("Servidor actualizado y en línea. Recargando...", "success");
+      window.location.reload();
+      return;
+    } catch {
+      // Seguir esperando mientras el servidor reinicia
+    }
+  }
+  ctx.toast("El servidor sigue reiniciando. Recargá la página en unos segundos.", "warn");
+}
+
+async function renderTabActualizaciones(panel, ctx, { forzar = false } = {}) {
+  panel.innerHTML = `<div class="loading-box">Verificando estado de actualizaciones en GitHub...</div>`;
+
+  let est;
+  try {
+    est = await ctx.verificarAvisoActualizacion({ forzar });
+    if (!est) {
+      est = await api.estadoActualizacion(forzar ? { forzar: true } : undefined);
+      ctx.state.estadoActualizacion = est;
+    }
+  } catch (err) {
+    panel.innerHTML = `<div class="card empty-state text-egreso">${escapeHtml(err.message || "No se pudo consultar el estado de actualizaciones.")}</div>`;
+    return;
+  }
+
+  const badge = BADGE_ESTADO_ACTUALIZACION[est.estado] || { texto: est.estado, cls: "badge-neutral" };
+  const hayOmitido = Boolean(est.commit_omitido);
+  const cambiosLocales = Boolean(est.cambios_locales_detectados);
+
+  const commitsHtml =
+    (est.historial_pendiente || []).length === 0
+      ? ""
+      : `
+      <div class="stack-list" style="margin-top:10px;max-height:240px;overflow-y:auto;">
+        ${est.historial_pendiente
+          .map(
+            (c) => `
+          <div class="list-item">
+            <div style="min-width:0;">
+              <strong style="display:block;overflow-wrap:anywhere;">${escapeHtml(c.mensaje)}</strong>
+              <div class="card-subtitle">
+                <code>${escapeHtml(c.sha)}</code> · ${escapeHtml(c.autor)}
+                ${c.fecha ? ` · ${escapeHtml(formatearFechaHoraLocal(c.fecha))}` : ""}
+              </div>
+            </div>
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+
+  panel.innerHTML = `
+    <div class="stack-list" style="gap:18px;">
+      <!-- Tarjeta 1: Estado de versión -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Estado de Versión del Servidor</h2>
+            <span class="card-subtitle">${escapeHtml(est.detalle)}</span>
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge ${badge.cls}">${escapeHtml(badge.texto)}</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-upd-buscar">🔄 Buscar actualizaciones ahora</button>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="list-item" style="flex-direction:column;align-items:flex-start;gap:4px;">
+            <span class="card-subtitle">Versión actual</span>
+            <strong class="monto">v${escapeHtml(est.version_actual)}</strong>
+            <span class="card-subtitle">${est.commit_local_corto ? `Commit <code>${escapeHtml(est.commit_local_corto)}</code>` : "Sin info Git local"}</span>
+          </div>
+          <div class="list-item" style="flex-direction:column;align-items:flex-start;gap:4px;">
+            <span class="card-subtitle">Rama seguida</span>
+            <strong><code>${escapeHtml(est.rama)}</code></strong>
+            <span class="card-subtitle">${escapeHtml(est.repo)}</span>
+          </div>
+          <div class="list-item" style="flex-direction:column;align-items:flex-start;gap:4px;">
+            <span class="card-subtitle">Última verificación</span>
+            <strong>${est.ultima_verificacion ? escapeHtml(formatearFechaHoraLocal(est.ultima_verificacion)) : "Nunca"}</strong>
+            <span class="card-subtitle">Remoto: ${est.version_remota ? `v${escapeHtml(est.version_remota)}` : (est.commit_remoto_corto ? `<code>${escapeHtml(est.commit_remoto_corto)}</code>` : "—")}</span>
+          </div>
+        </div>
+
+        ${
+          hayOmitido
+            ? `
+          <div class="list-item" style="margin-top:12px;">
+            <span class="card-subtitle">Aviso omitido manualmente para el commit <code>${escapeHtml(est.commit_omitido.slice(0, 7))}</code>.</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-upd-reactivar-aviso">Reactivar aviso</button>
+          </div>
+        `
+            : ""
+        }
+      </section>
+
+      <!-- Tarjeta 2: Novedades e instalación -->
+      ${
+        est.actualizacion_disponible
+          ? `
+        <section class="card" style="border-color:var(--accent);">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Novedades Disponibles (${est.commits_pendientes} ${est.commits_pendientes === 1 ? "commit" : "commits"})</h2>
+              <span class="card-subtitle">
+                La actualización es opcional. Antes de aplicarla se genera un respaldo automático en <code>user_data/backups/</code>, se avanza en modo <code>fast-forward</code> sin tocar <code>.env</code> ni <code>finanzas.db</code> y se ejecutan migraciones Alembic.
+              </span>
+            </div>
+          </div>
+
+          ${commitsHtml}
+
+          ${
+            cambiosLocales
+              ? `
+            <div class="warning-banner" style="margin-top:12px;">
+              <div>
+                <strong>⚠️ Archivos de código modificados localmente:</strong>
+                ${est.archivos_locales_modificados.map((f) => `<code>${escapeHtml(f)}</code>`).join(", ")}
+                <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
+                  <input type="checkbox" id="chk-upd-stash">
+                  <span>Guardar mis cambios locales en <code>git stash</code> antes de actualizar</span>
+                </label>
+              </div>
+            </div>
+          `
+              : ""
+          }
+
+          ${
+            est.commits_locales_adelantados > 0
+              ? `
+            <div class="warning-banner" style="margin-top:12px;">
+              <div>
+                Este servidor tiene <strong>${est.commits_locales_adelantados} commit(s) local(es)</strong> adelantado(s) respecto a GitHub. Resolvé la divergencia manualmente antes de actualizar automáticamente.
+              </div>
+            </div>
+          `
+              : ""
+          }
+
+          <div class="form-actions" style="margin-top:14px;">
+            <button type="button" class="btn btn-secondary" id="btn-upd-omitir-tab">Omitir esta versión</button>
+            <button type="button" class="btn btn-primary" id="btn-upd-aplicar" ${est.puede_actualizar_automaticamente ? "" : "disabled"}>
+              ⬇ Actualizar servidor ahora
+            </button>
+          </div>
+        </section>
+      `
+          : ""
+      }
+
+      <!-- Tarjeta 3: Configuración del canal GitHub -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Configuración del Canal GitHub</h2>
+            <span class="card-subtitle">Compatible con repositorios privados (token o clave SSH) y servidores locales o en red</span>
+          </div>
+          <span class="badge ${est.token_github_configurado ? "badge-ingreso" : "badge-neutral"}">
+            ${est.token_github_configurado ? "GITHUB_TOKEN configurado en .env" : "Sin GITHUB_TOKEN en .env"}
+          </span>
+        </div>
+
+        <form id="form-upd-config" class="form-grid">
+          <div class="form-field full">
+            <label for="upd-repo">Repositorio o URL de GitHub</label>
+            <input id="upd-repo" type="text" class="input" maxlength="250" value="${escapeHtml(est.repo)}" placeholder="santiquir/Economy-Tracker o URL completa" required>
+          </div>
+
+          <div class="form-field">
+            <label for="upd-rama">Rama principal de actualizaciones</label>
+            <input id="upd-rama" type="text" class="input" maxlength="120" value="${escapeHtml(est.rama)}" required>
+            <div class="chips-row" style="margin-top:4px;">
+              <button type="button" class="chip-btn" data-upd-rama="main">main</button>
+              <button type="button" class="chip-btn" data-upd-rama="feat/antigravity-setup">feat/antigravity-setup</button>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="upd-intervalo">Frecuencia de verificación</label>
+            <select id="upd-intervalo" class="input">
+              ${[
+                [15, "Cada 15 minutos"],
+                [30, "Cada 30 minutos"],
+                [60, "Cada 1 hora"],
+                [360, "Cada 6 horas"],
+                [1440, "Cada 24 horas"],
+              ]
+                .map(
+                  ([val, lbl]) =>
+                    `<option value="${val}" ${Number(est.intervalo_minutos) === val ? "selected" : ""}>${lbl}</option>`
+                )
+                .join("")}
+            </select>
+          </div>
+
+          <label class="switch-row form-field full" style="cursor:pointer;">
+            <div>
+              <strong>Buscar actualizaciones automáticamente y mostrar aviso</strong>
+              <div class="card-subtitle">Si lo desactivás, igual podés buscarlas manualmente con el botón de arriba</div>
+            </div>
+            <span class="switch">
+              <input type="checkbox" id="upd-auto" ${est.chequeo_automatico ? "checked" : ""}>
+              <span class="switch-slider"></span>
+            </span>
+          </label>
+
+          <div class="form-field full">
+            <div class="ia-response-card" style="font-size:12px;">
+              <strong>Repositorio privado en servidor:</strong>
+              agregá <code>GITHUB_TOKEN=tu_token_solo_lectura</code> (permiso <em>Contents: Read-only</em>) en el archivo <code>.env</code> del servidor y reiniciá, o configurá una <em>SSH Deploy Key</em> en el remoto <code>origin</code>. El token nunca se guarda en la base ni se expone en el navegador.
+            </div>
+          </div>
+
+          <div class="form-field full form-actions">
+            <button type="submit" class="btn btn-primary">Guardar configuración de actualizaciones</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  `;
+
+  panel.querySelector("#btn-upd-buscar")?.addEventListener("click", () => {
+    renderTabActualizaciones(panel, ctx, { forzar: true });
+  });
+
+  panel.querySelector("#btn-upd-reactivar-aviso")?.addEventListener("click", async () => {
+    try {
+      await api.actualizarConfiguracionActualizacion({ commit_omitido: null });
+      ctx.toast("Avisos reactivados.", "success");
+      await renderTabActualizaciones(panel, ctx, { forzar: false });
+    } catch (err) {
+      ctx.toast(err.message, "error");
+    }
+  });
+
+  panel.querySelector("#btn-upd-omitir-tab")?.addEventListener("click", async () => {
+    if (!est.commit_remoto) return;
+    try {
+      await api.actualizarConfiguracionActualizacion({ commit_omitido: est.commit_remoto });
+      ctx.toast("Versión omitida. Te avisaremos cuando salga una nueva.", "info");
+      await renderTabActualizaciones(panel, ctx, { forzar: false });
+    } catch (err) {
+      ctx.toast(err.message, "error");
+    }
+  });
+
+  panel.querySelector("#btn-upd-aplicar")?.addEventListener("click", () => {
+    const guardarStash = Boolean(panel.querySelector("#chk-upd-stash")?.checked);
+    ctx.openModal({
+      title: "Confirmar actualización del servidor",
+      html: `
+        <div class="stack-list" style="gap:12px;">
+          <p style="margin:0;">
+            Se aplicarán <strong>${est.commits_pendientes} cambio(s)</strong> desde <code>${escapeHtml(est.repo)}</code> (rama <code>${escapeHtml(est.rama)}</code>).
+          </p>
+          <div class="list-item" style="flex-direction:column;align-items:flex-start;gap:4px;">
+            <span class="card-subtitle">• Se creará un respaldo automático previo en <code>user_data/backups/pre_update_*.json</code>.</span>
+            <span class="card-subtitle">• No se modifican tus archivos <code>.env</code>, <code>finanzas.db</code> ni <code>user_data/</code>.</span>
+            <span class="card-subtitle">• Se instalarán dependencias si cambió <code>requirements.txt</code> y se aplicarán migraciones Alembic.</span>
+            ${guardarStash ? `<span class="card-subtitle text-alerta">• Tus cambios locales trackeados se guardarán en <code>git stash</code>.</span>` : ""}
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btn-upd-cancel-modal">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="btn-upd-confirm-modal">Sí, actualizar ahora</button>
+          </div>
+        </div>
+      `,
+      onMount: (bodyEl) => {
+        bodyEl.querySelector("#btn-upd-cancel-modal")?.addEventListener("click", ctx.closeModal);
+        const btnOk = bodyEl.querySelector("#btn-upd-confirm-modal");
+        btnOk?.addEventListener("click", async () => {
+          btnOk.disabled = true;
+          btnOk.textContent = "Actualizando servidor...";
+          try {
+            const resp = await api.aplicarActualizacion({
+              guardar_cambios_locales_en_stash: guardarStash,
+              instalar_dependencias: true,
+              reiniciar_servidor: true,
+            });
+            ctx.closeModal();
+            if (resp.reinicio_programado) {
+              ctx.toast(`${resp.detalle} Reconectando...`, "success");
+              await esperarReconexionServidor(ctx);
+            } else {
+              ctx.toast(resp.detalle, "success");
+              await renderTabActualizaciones(panel, ctx, { forzar: true });
+            }
+          } catch (err) {
+            btnOk.disabled = false;
+            btnOk.textContent = "Sí, actualizar ahora";
+            ctx.toast(err.message || "Error al aplicar la actualización.", "error");
+          }
+        });
+      },
+    });
+  });
+
+  const inpRepo = panel.querySelector("#upd-repo");
+  const inpRama = panel.querySelector("#upd-rama");
+
+  inpRepo?.addEventListener("change", () => {
+    const parsed = parsearUrlGithubCliente(inpRepo.value);
+    if (parsed) {
+      inpRepo.value = parsed.repo;
+      if (parsed.rama) {
+        inpRama.value = parsed.rama;
+        ctx.toast(`Detectado repo "${parsed.repo}" y rama "${parsed.rama}".`, "info");
+      }
+    }
+  });
+
+  panel.querySelectorAll("button[data-upd-rama]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      inpRama.value = btn.dataset.updRama || "main";
+    });
+  });
+
+  panel.querySelector("#form-upd-config")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const parsed = parsearUrlGithubCliente(inpRepo.value);
+    const repoFinal = parsed ? parsed.repo : inpRepo.value.trim();
+    const ramaFinal = parsed && parsed.rama && inpRama.value.trim() === est.rama
+      ? parsed.rama
+      : inpRama.value.trim();
+
+    try {
+      await api.actualizarConfiguracionActualizacion({
+        repo: repoFinal,
+        rama: ramaFinal,
+        chequeo_automatico: Boolean(panel.querySelector("#upd-auto")?.checked),
+        intervalo_minutos: Number(panel.querySelector("#upd-intervalo")?.value || 30),
+      });
+      ctx.toast("Configuración de actualizaciones guardada.", "success");
+      await renderTabActualizaciones(panel, ctx, { forzar: true });
+    } catch (err) {
+      ctx.toast(err.message || "No se pudo guardar la configuración.", "error");
+    }
   });
 }

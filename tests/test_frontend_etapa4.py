@@ -135,6 +135,8 @@ class FrontendEtapa4TestCase(unittest.TestCase):
             ("/static/js/views/presupuestos.js", "javascript"),
             ("/static/js/views/ia.js", "javascript"),
             ("/static/js/views/ajustes.js", "javascript"),
+            ("/static/manifest.json", "json"),
+            ("/static/icon.svg", "image/svg+xml"),
         ]
         for ruta, tipo_esperado in estaticos:
             code, ctype, body = self._get(ruta)
@@ -143,6 +145,8 @@ class FrontendEtapa4TestCase(unittest.TestCase):
             self.assertGreater(len(body.strip()), 50, ruta)
             if ruta == "/static/js/views/ajustes.js":
                 self.assertNotIn("Guardado en el servidor (compartido entre dispositivos)", body)
+            if ruta == "/static/manifest.json":
+                self.assertIn("EconomyTracker", body)
 
     def test_03_api_y_estaticos_sin_colisiones(self) -> None:
         for ruta in ("/health", "/cuentas/", "/reportes/dashboard", "/ia/estado", "/preferencias/"):

@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 1760" width="1420" height="1760" style="--bg:#1F1F1F;--fg:#CCCCCC;--line:#CCCCCC;--accent:#0078D4;--muted:#CCCCCCCC;--surface:#181818;--border:#CCCCCC;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  .mono { font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', ui-monospace, monospace; }
+  svg {
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="cls-composition" markerWidth="12" markerHeight="10" refX="0" refY="5" orient="auto-start-reverse">
+    <polygon points="6 0, 12 5, 6 10, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+  <marker id="cls-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto-start-reverse">
+    <polyline points="0 0, 8 3, 0 6" fill="none" stroke="var(--_arrow)" stroke-width="1.5" />
+  </marker>
+</defs>
+<polyline points="220,180 220,230" fill="none" stroke="var(--_arrow)" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><text x="230" y="209.0" font-size="10" text-anchor="start" fill="var(--_text-muted)">&lt;&lt;HTTP / JSON&gt;&gt;</text><polyline points="400,320 450,320" fill="none" stroke="var(--_arrow)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><text x="425" y="312" font-size="10" text-anchor="middle" fill="var(--_text-muted)">&lt;&lt;use&gt;&gt;</text><polyline points="220,230 220,208 1275,208 1275,230" fill="none" stroke="var(--_arrow)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><text x="745" y="202" font-size="10" text-anchor="middle" fill="var(--_text-muted)">&lt;&lt;preferencias / respaldo / media&gt;&gt;</text><polyline points="220,420 220,500" fill="none" stroke="var(--_arrow)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><text x="230" y="464.0" font-size="10" text-anchor="start" fill="var(--_text-muted)">&lt;&lt;use&gt;&gt;</text><polyline points="220,690 220,770" fill="none" stroke="var(--_arrow)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><text x="230" y="734.0" font-size="10" text-anchor="start" fill="var(--_text-muted)">&lt;&lt;persist&gt;&gt;</text><polyline points="400,520 425,520 425,475 995,475 995,420" fill="none" stroke="var(--_arrow)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><text x="720" y="468" font-size="10" text-anchor="middle" fill="var(--_text-muted)">&lt;&lt;obtener_dashboard()&gt;&gt;</text><polyline points="860,320 810,320" fill="none" stroke="var(--_arrow)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><text x="835" y="312" font-size="10" text-anchor="middle" fill="var(--_text-muted)">&lt;&lt;use&gt;&gt;</text><polyline points="630,400 630,540" fill="none" stroke="var(--_arrow)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><polyline points="1040,420 1040,515 850,515 850,880 800,880" fill="none" stroke="var(--_arrow)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><text x="856" y="700" font-size="10" text-anchor="start" fill="var(--_text-muted)">&lt;&lt;query&gt;&gt;</text><polyline points="545,726 545,840" fill="none" stroke="var(--_line)" stroke-width="1.2" /><text x="535" y="740" font-size="11" text-anchor="end" fill="var(--_text-muted)">0..*</text><text x="535" y="834" font-size="11" text-anchor="end" fill="var(--_text-muted)">1</text><text x="538" y="783.0" font-size="10" text-anchor="end" fill="var(--_text-muted)">cuenta_origen</text><polyline points="715,726 715,840" fill="none" stroke="var(--_line)" stroke-width="1.2" /><text x="725" y="740" font-size="11" text-anchor="start" fill="var(--_text-muted)">0..*</text><text x="725" y="834" font-size="11" text-anchor="start" fill="var(--_text-muted)">1</text><text x="722" y="783.0" font-size="10" text-anchor="start" fill="var(--_text-muted)">cuenta_destino</text><polyline points="630,986 630,1110" fill="none" stroke="var(--_line)" stroke-width="1.2" /><text x="620" y="1000" font-size="11" text-anchor="end" fill="var(--_text-muted)">1</text><text x="620" y="1104" font-size="11" text-anchor="end" fill="var(--_text-muted)">0..*</text><text x="640" y="1052.0" font-size="10" text-anchor="start" fill="var(--_text-muted)">registra (RESTRICT)</text><polyline points="960,913.0 900,913.0 900,1180 800,1180" fill="none" stroke="var(--_line)" stroke-width="1.2" /><text x="952" y="907.0" font-size="11" text-anchor="end" fill="var(--_text-muted)">1</text><text x="808" y="1174" font-size="11" text-anchor="start" fill="var(--_text-muted)">0..*</text><text x="908" y="1050" font-size="10" text-anchor="start" fill="var(--_text-muted)">clasifica (RESTRICT)</text><polyline points="1120,966 1120,1110" fill="none" stroke="var(--_line)" stroke-width="1.2" marker-start="url(#cls-composition)" /><text x="1107" y="984" font-size="11" text-anchor="end" fill="var(--_text-muted)">1</text><text x="1107" y="1104" font-size="11" text-anchor="end" fill="var(--_text-muted)">0..*</text><text x="1130" y="1042.0" font-size="10" text-anchor="start" fill="var(--_text-muted)">define (CASCADE)</text>
+<polyline points="400,1485 480,1485" fill="none" stroke="var(--_line)" stroke-width="1.2" marker-start="url(#cls-composition)" /><text x="415" y="1477" font-size="11" text-anchor="start" fill="var(--_text-muted)">1</text><text x="472" y="1477" font-size="11" text-anchor="end" fill="var(--_text-muted)">0..*</text><text x="440" y="1500" font-size="10" text-anchor="middle" fill="var(--_text-muted)">hitos (CASCADE)</text>
+<polyline points="820,1485 900,1485" fill="none" stroke="var(--_line)" stroke-width="1.2" marker-start="url(#cls-composition)" /><text x="835" y="1477" font-size="11" text-anchor="start" fill="var(--_text-muted)">1</text><text x="892" y="1477" font-size="11" text-anchor="end" fill="var(--_text-muted)">0..*</text><text x="860" y="1500" font-size="10" text-anchor="middle" fill="var(--_text-muted)">registra (CASCADE)</text>
+<polyline points="630,986 630,1045 220,1045 220,1360" fill="none" stroke="var(--_arrow)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#cls-arrow)" /><text x="390" y="1038" font-size="10" text-anchor="middle" fill="var(--_text-muted)">&lt;&lt;respalda liquidez / saldo_libre&gt;&gt;</text>
+<g class="class-node" data-id="FrontendSPA">
+  <rect x="40" y="30" width="1340" height="150" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="30" width="1340" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="710.0" y="45" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Frontend SPA Vanilla&gt;&gt;</text>
+  <text x="710.0" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">static/ (HTML5 / CSS3 / ES6 + SVG)</text>
+  <text x="50" y="92" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">index.html + styles.css</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Responsive + BottomBar/Sheet + #app-bg-layer</tspan></text>
+  <text x="50" y="112" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">app.js + api.js + format.js</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Router hash, privacidad, atajos, escapeHtml</tspan></text>
+  <text x="50" y="132" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">theme.js + charts.js + dashboard_widgets.js</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Presets, WCAG, SVG, 26 widgets, título/icono custom</tspan></text>
+  <line x1="40" y1="148" x2="1380" y2="148" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="50" y="164" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">views/ (7 vistas)</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">dashboard (2D editable) | movimientos | cuentas_categorias | presupuestos | ahorros | ia | ajustes</tspan></text>
+</g><g class="class-node" data-id="Routers">
+  <rect x="40" y="230" width="360" height="190" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="230" width="360" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="220.0" y="245" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Package / APIRouter&gt;&gt;</text>
+  <text x="220.0" y="264" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">routers/ (FastAPI)</text>
+  <text x="50" y="292" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">cuentas / categorias / presupuestos</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">CRUD</tspan></text>
+  <text x="50" y="312" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">transacciones / transferencias / ahorros</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">CRUD + Hitos + 409</tspan></text>
+  <text x="50" y="332" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">reportes.py</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">5 GET /reportes/*</tspan></text>
+  <text x="50" y="352" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">ia.py</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">/estado /configuracion /analizar</tspan></text>
+  <text x="50" y="372" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">preferencias / respaldo / divisas / actualizaciones</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">UI + GitHub</tspan></text>
+  <line x1="40" y1="388" x2="400" y2="388" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="50" y="404" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">main.py (v1.5.0)</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Alembic 0002 + 12 routers + /health</tspan></text>
+</g><g class="class-node" data-id="Services">
+  <rect x="450" y="230" width="360" height="170" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="450" y="230" width="360" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="630.0" y="245" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Package / Business&gt;&gt;</text>
+  <text x="630.0" y="264" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">services/ (Core &amp; Ahorros)</text>
+  <text x="460" y="292" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">cuentas.py / categorias.py</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">CRUD + RESTRICT/CASCADE</tspan></text>
+  <text x="460" y="312" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">transacciones.py / transferencias.py</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">deltas + aviso ahorros</tspan></text>
+  <text x="460" y="332" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">ahorros.py / presupuestos.py</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">metas/hitos + saldo libre</tspan></text>
+  <text x="460" y="352" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">saldos.py / fechas.py</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">SQL atómico + UTC</tspan></text>
+  <line x1="450" y1="368" x2="810" y2="368" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="460" y="384" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">schemas.py</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Pydantic v2 + Widgets + Respaldo v2</tspan></text>
+</g><g class="class-node" data-id="ReportesService">
+  <rect x="860" y="230" width="270" height="190" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="860" y="230" width="270" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="995.0" y="245" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Service / Analytics&gt;&gt;</text>
+  <text x="995.0" y="264" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">services/reportes.py</text>
+  <text x="870" y="292" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">excluye_transferencias</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">flujo = solo Transaccion</tspan></text>
+  <line x1="860" y1="308" x2="1130" y2="308" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="870" y="324" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">obtener_patrimonio()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Patrimonio</tspan></text>
+  <text x="870" y="344" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">obtener_flujo_periodo()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">+ Mes ant.</tspan></text>
+  <text x="870" y="364" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">obtener_distribucion_categorias()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Egr/Ing</tspan></text>
+  <text x="870" y="384" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">obtener_evolucion_mensual()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">0-fill</tspan></text>
+  <text x="870" y="404" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">obtener_dashboard()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Snapshot</tspan></text>
+</g><g class="class-node" data-id="PreferenciasService">
+  <rect x="1160" y="230" width="240" height="190" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="1160" y="230" width="240" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1280.0" y="245" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Service / UI &amp; Backup&gt;&gt;</text>
+  <text x="1170" y="264" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">prefs + respaldo + migraciones + divisas + updates</text>
+  <text x="1170" y="292" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">user_data/</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">prefs + media + backups + divisas + updates</tspan></text>
+  <text x="1170" y="312" class="mono" font-size="11"><tspan fill="var(--_text-faint)">- </tspan><tspan fill="var(--_text-sec)">alembic 0002</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">render_as_batch + stamp</tspan></text>
+  <line x1="1160" y1="328" x2="1400" y2="328" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1170" y="344" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">ejecutar_migraciones()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">head</tspan></text>
+  <text x="1170" y="364" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">generar/validar/importar()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">SHA-256</tspan></text>
+  <text x="1170" y="384" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">guardar_imagen_ui()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">magic bytes</tspan></text>
+  <text x="1170" y="404" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">restaurar_preferencias()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">reset</tspan></text>
+</g><g class="class-node" data-id="IAService">
+  <rect x="40" y="500" width="360" height="190" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="500" width="360" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="220.0" y="515" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Service / AI Zero-Breakage&gt;&gt;</text>
+  <text x="220.0" y="534" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">services/ia.py + ia_proveedores.py</text>
+  <text x="50" y="562" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">proveedores</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">gemini | openai_compatible | ollama</tspan></text>
+  <text x="50" y="582" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">biblia_md</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">prompts/sistema_financiero.md</tspan></text>
+  <text x="50" y="602" class="mono" font-size="11"><tspan fill="var(--_text-faint)">- </tspan><tspan fill="var(--_text-sec)">IA_API_KEY / IA_HABILITADA</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">env (no en BD)</tspan></text>
+  <line x1="40" y1="618" x2="400" y2="618" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="50" y="634" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">obtener_estado_ia()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">EstadoIAResponse (200)</tspan></text>
+  <text x="50" y="654" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">obtener/actualizar_configuracion()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Singleton id=1</tspan></text>
+  <text x="50" y="674" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">analizar_finanzas_con_ia()</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">dashboard + rollback + HTTP</tspan></text>
+</g><g class="class-node" data-id="ConfiguracionIA">
+  <rect x="40" y="770" width="360" height="246" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="770" width="360" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="220.0" y="785" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity (Singleton id=1)&gt;&gt;</text>
+  <text x="220.0" y="804" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">ConfiguracionIA</text>
+  <text x="50" y="832" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK = 1]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="50" y="852" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">activa</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">bool</tspan></text>
+  <text x="50" y="872" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">proveedor [CHECK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="50" y="892" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">modelo [max 100]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="50" y="912" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">url_base [nullable, max 255]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str | None</tspan></text>
+  <text x="50" y="932" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">temperatura [0..2]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal(3,2)</tspan></text>
+  <text x="50" y="952" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">max_tokens [64..8192]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="50" y="972" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">contexto_financiero [Text]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="50" y="992" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">actualizado_en [UTC]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">datetime</tspan></text>
+  <line x1="40" y1="1008" x2="400" y2="1008" stroke="var(--_node-stroke)" stroke-width="0.75" />
+</g><g class="class-node" data-id="Transferencia">
+  <rect x="460" y="540" width="340" height="186" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="460" y="540" width="340" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="630.0" y="555" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity&gt;&gt;</text>
+  <text x="630.0" y="574" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">Transferencia</text>
+  <text x="470" y="602" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="470" y="622" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">fecha [UTC]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">datetime</tspan></text>
+  <text x="470" y="642" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">monto [12,2 &gt; 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal</tspan></text>
+  <text x="470" y="662" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">motivo [max 255]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="470" y="682" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">cuenta_origen_id [FK, RESTRICT]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="470" y="702" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">cuenta_destino_id [FK, RESTRICT]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <line x1="460" y1="718" x2="800" y2="718" stroke="var(--_node-stroke)" stroke-width="0.75" />
+</g><g class="class-node" data-id="Cuenta">
+  <rect x="460" y="840" width="340" height="146" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="460" y="840" width="340" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="630.0" y="855" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity&gt;&gt;</text>
+  <text x="630.0" y="874" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">Cuenta</text>
+  <text x="470" y="902" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="470" y="922" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">nombre [UNIQUE, max 100]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="470" y="942" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">tipo [max 50]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="470" y="962" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">saldo_actual [12,2 &gt;= 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal</tspan></text>
+  <line x1="460" y1="978" x2="800" y2="978" stroke="var(--_node-stroke)" stroke-width="0.75" />
+</g><g class="class-node" data-id="Categoria">
+  <rect x="960" y="860" width="320" height="106" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="960" y="860" width="320" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1120.0" y="875" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity&gt;&gt;</text>
+  <text x="1120.0" y="894" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">Categoria</text>
+  <text x="970" y="922" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="970" y="942" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">nombre [UNIQUE, max 100]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <line x1="960" y1="958" x2="1280" y2="958" stroke="var(--_node-stroke)" stroke-width="0.75" />
+</g><g class="class-node" data-id="Transaccion">
+  <rect x="460" y="1110" width="340" height="206" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="460" y="1110" width="340" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="630.0" y="1125" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity&gt;&gt;</text>
+  <text x="630.0" y="1144" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">Transaccion</text>
+  <text x="470" y="1172" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="470" y="1192" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">fecha [UTC]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">datetime</tspan></text>
+  <text x="470" y="1212" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">monto [12,2 &gt; 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal</tspan></text>
+  <text x="470" y="1232" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">motivo [max 255]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="470" y="1252" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">tipo [INGRESO | EGRESO]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="470" y="1272" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">cuenta_id [FK, RESTRICT]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="470" y="1292" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">categoria_id [FK, RESTRICT]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <line x1="460" y1="1308" x2="800" y2="1308" stroke="var(--_node-stroke)" stroke-width="0.75" />
+</g><g class="class-node" data-id="Presupuesto">
+  <rect x="960" y="1110" width="320" height="146" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="960" y="1110" width="320" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1120.0" y="1125" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity&gt;&gt;</text>
+  <text x="1120.0" y="1144" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">Presupuesto</text>
+  <text x="970" y="1172" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="970" y="1192" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">mes_anio [YYYY-MM, max 7]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="970" y="1212" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">monto_limite [12,2 &gt; 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal</tspan></text>
+  <text x="970" y="1232" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">categoria_id [FK, CASCADE]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <line x1="960" y1="1248" x2="1280" y2="1248" stroke="var(--_node-stroke)" stroke-width="0.75" />
+</g><g class="class-node" data-id="Ahorro">
+  <rect x="40" y="1360" width="360" height="226" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="1360" width="360" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="220.0" y="1375" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity&gt;&gt;</text>
+  <text x="220.0" y="1394" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">Ahorro</text>
+  <text x="50" y="1422" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="50" y="1442" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">nombre [UNIQUE, max 100]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="50" y="1462" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">icono / color / descripcion</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="50" y="1482" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">monto_objetivo [nullable &gt; 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal | None</tspan></text>
+  <text x="50" y="1502" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">monto_actual [12,2 &gt;= 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal</tspan></text>
+  <text x="50" y="1522" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">creado_en [UTC]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">datetime</tspan></text>
+  <line x1="40" y1="1548" x2="400" y2="1548" stroke="var(--_node-stroke)" stroke-width="0.75" />
+</g><g class="class-node" data-id="HitoAhorro">
+  <rect x="480" y="1380" width="340" height="176" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="480" y="1380" width="340" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="650.0" y="1395" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity&gt;&gt;</text>
+  <text x="650.0" y="1414" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">HitoAhorro</text>
+  <text x="490" y="1442" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="490" y="1462" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">ahorro_id [FK, CASCADE]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="490" y="1482" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">titulo [max 100]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="490" y="1502" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">monto_hito [12,2 &gt; 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal</tspan></text>
+  <text x="490" y="1522" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">alcanzado_en [UTC | None]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">datetime | None</tspan></text>
+  <line x1="480" y1="1540" x2="820" y2="1540" stroke="var(--_node-stroke)" stroke-width="0.75" />
+</g><g class="class-node" data-id="MovimientoAhorro">
+  <rect x="900" y="1380" width="380" height="196" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="900" y="1380" width="380" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1090.0" y="1395" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity&gt;&gt;</text>
+  <text x="1090.0" y="1414" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">MovimientoAhorro</text>
+  <text x="910" y="1442" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="910" y="1462" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">ahorro_id [FK, CASCADE]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
+  <text x="910" y="1482" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">fecha [UTC]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">datetime</tspan></text>
+  <text x="910" y="1502" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">tipo [DEPOSITO | RETIRO | USO_GASTO]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="910" y="1522" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">monto [12,2 &gt; 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal</tspan></text>
+  <text x="910" y="1542" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">motivo [max 255]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <line x1="900" y1="1560" x2="1280" y2="1560" stroke="var(--_node-stroke)" stroke-width="0.75" />
+</g>
+</svg>

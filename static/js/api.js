@@ -155,4 +155,12 @@ export const api = {
     request(`/ahorros/${id}/hitos/${hitoId}`, { method: "PATCH", body: payload }),
   eliminarHitoAhorro: (id, hitoId) =>
     request(`/ahorros/${id}/hitos/${hitoId}`, { method: "DELETE" }),
+
+  // Actualizaciones desde GitHub
+  estadoActualizacion: (params) => request("/actualizaciones/estado", { params }),
+  configuracionActualizacion: () => request("/actualizaciones/configuracion"),
+  actualizarConfiguracionActualizacion: (payload) =>
+    request("/actualizaciones/configuracion", { method: "PATCH", body: payload }),
+  aplicarActualizacion: (payload = {}) =>
+    request("/actualizaciones/aplicar", { method: "POST", body: payload }),
 };

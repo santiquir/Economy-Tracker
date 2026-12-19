@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f141c">
   <title>EconomyTracker — Finanzas Personales</title>
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+  <link rel="manifest" href="/static/manifest.json">
   <link rel="stylesheet" href="/static/css/styles.css">
 </head>
 <body>
@@ -52,6 +55,7 @@
         <a href="#ajustes" class="nav-item nav-item-desktop-settings" data-view="ajustes" title="Ajustes">
           <span class="nav-icon" aria-hidden="true">⚙️</span>
           <span class="nav-label">Ajustes</span>
+          <span id="sidebar-update-dot" class="status-dot status-warn hidden" title="Actualización disponible"></span>
         </a>
       </nav>
 
@@ -95,8 +99,9 @@
               <span id="theme-icon">☀️</span>
             </button>
 
-            <button type="button" id="settings-quick-btn" class="btn btn-ghost btn-icon" title="Ajustes de apariencia e IA" aria-label="Ajustes">
+            <button type="button" id="settings-quick-btn" class="btn btn-ghost btn-icon settings-quick-btn" title="Ajustes de apariencia e IA" aria-label="Ajustes">
               <span>⚙️</span>
+              <span id="topbar-update-dot" class="update-dot hidden" aria-hidden="true"></span>
             </button>
           </div>
 
@@ -105,6 +110,8 @@
           </button>
         </div>
       </header>
+
+      <div id="update-notice-banner" class="update-banner hidden" role="region" aria-label="Aviso de actualización"></div>
 
       <main id="view-container" class="view-container">
         <div class="loading-box">Cargando EconomyTracker...</div>
