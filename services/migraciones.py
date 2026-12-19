@@ -7,8 +7,8 @@ from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
 import database
+import rutas
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 REVISION_INICIAL = "0001_esquema_inicial"
 REVISION_ACTUAL = "0002_modulo_ahorros"
 TABLAS_ESQUEMA_INICIAL = frozenset(
@@ -29,8 +29,9 @@ TABLAS_ESQUEMA_ACTUAL = TABLAS_ESQUEMA_INICIAL | {
 
 
 def _construir_config_alembic(db_url: str | None = None) -> Config:
-    cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(PROJECT_ROOT / "alembic"))
+    bundle_root = rutas.directorio_bundle()
+    cfg = Config(str(bundle_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(bundle_root / "alembic"))
     cfg.attributes["skip_logging_config"] = True
     if db_url:
         cfg.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))

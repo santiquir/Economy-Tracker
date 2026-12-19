@@ -16,13 +16,13 @@ from urllib import error, parse, request
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+import rutas
 import schemas
 from services import preferencias_ui as prefs_service
 from services import respaldo as respaldo_service
 from version import APP_VERSION
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MAX_PRE_UPDATE_BACKUPS = 5
 MAX_API_BYTES = 512 * 1024  # 512 KiB
 VERSION_RE = re.compile(r"""APP_VERSION\s*=\s*["']([0-9A-Za-z._+-]{1,40})["']""")
@@ -35,7 +35,7 @@ _UPDATE_LOCK = threading.Lock()
 
 def _directorio_repositorio() -> Path:
     custom = os.getenv("ACTUALIZACIONES_REPO_DIR", "").strip()
-    return Path(custom) if custom else PROJECT_ROOT
+    return Path(custom) if custom else rutas.directorio_portable()
 
 
 def _ruta_config() -> Path:
@@ -82,7 +82,30 @@ def _extraer_version_texto(contenido: str | None) -> str | None:
     return m.group(1) if m else None
 
 
+def _version_tupla(ver: str | None) -> tuple[int, ...] | None:
+    if not ver:
+        return None
+    limpia = ver.strip().lstrip("vV")
+    partes = re.findall(r"\d+", limpia)
+    if not partes:
+        return None
+    return tuple(int(p) for p in partes[:4])
+
+
+def _version_es_mayor(remota: str | None, actual: str) -> bool:
+    t_rem = _version_tupla(remota)
+    t_act = _version_tupla(actual)
+    if not t_rem or not t_act:
+        return False
+    max_len = max(len(t_rem), len(t_act))
+    t_rem = t_rem + (0,) * (max_len - len(t_rem))
+    t_act = t_act + (0,) * (max_len - len(t_act))
+    return t_rem > t_act
+
+
 def _leer_version_local(repo_dir: Path) -> str:
+    if rutas.es_ejecutable_congelado():
+        return APP_VERSION
     ruta = repo_dir / "version.py"
     if ruta.is_file():
         try:
@@ -197,6 +220,8 @@ def _guardar_cache(data: dict) -> None:
 
 
 def _es_repositorio_git(repo_dir: Path) -> bool:
+    if rutas.es_ejecutable_congelado():
+        return False
     return (repo_dir / ".git").exists()
 
 
@@ -444,9 +469,52 @@ def _consultar_api_github_sin_git(
         msg_raw = str(commit_obj.get("message") or "").splitlines()
         mensaje = msg_raw[0].strip() if msg_raw else None
         fecha = _parse_fecha_iso(committer.get("date"))
+
+        # Consulta best-effort de version.py para detectar nuevos Releases en modo ejecutable/no-git
+        version_remota: str | None = None
+        url_ver = f"{api_base}/repos/{cfg.repo}/contents/version.py?ref={rama_enc}"
+        req_ver = request.Request(url_ver, headers=headers, method="GET")
+        try:
+            with request.urlopen(req_ver, timeout=4) as resp_ver:
+                raw_ver = resp_ver.read(64 * 1024)
+            texto_ver = raw_ver.decode("utf-8", errors="replace")
+            try:
+                data_ver = json.loads(texto_ver)
+                if isinstance(data_ver, dict) and isinstance(data_ver.get("content"), str):
+                    enc = str(data_ver.get("encoding") or "base64").lower()
+                    if enc == "base64":
+                        texto_ver = base64.b64decode(
+                            data_ver["content"].encode("ascii"), validate=False
+                        ).decode("utf-8", errors="replace")
+                    else:
+                        texto_ver = data_ver["content"]
+            except ValueError:
+                pass
+            version_remota = _extraer_version_texto(texto_ver)
+        except Exception:
+            version_remota = None
+
+        if _version_es_mayor(version_remota, APP_VERSION):
+            return {
+                "ok": True,
+                "estado": "actualizacion_disponible",
+                "version_remota": version_remota,
+                "commits_pendientes": 1,
+                "commit_remoto": sha,
+                "commit_remoto_corto": sha[:7] if sha else None,
+                "commit_remoto_fecha": fecha.isoformat() if fecha else None,
+                "commit_remoto_mensaje": mensaje,
+                "detalle": (
+                    f"Hay una nueva versión disponible (v{version_remota}). "
+                    "Descargá el nuevo ejecutable desde GitHub Releases conservando tu carpeta de datos."
+                ),
+            }
+
         return {
             "ok": True,
             "estado": "entorno_no_git",
+            "version_remota": version_remota,
+            "commits_pendientes": 0,
             "commit_remoto": sha,
             "commit_remoto_corto": sha[:7] if sha else None,
             "commit_remoto_fecha": fecha.isoformat() if fecha else None,
@@ -535,6 +603,11 @@ def _construir_respuesta_desde_cache(
                         historial.append(schemas.CommitPendienteItem.model_validate(it))
                     except Exception:
                         pass
+
+    elif not es_git and cache.get("estado") == "actualizacion_disponible":
+        pend_cache = int(cache.get("commits_pendientes") or 0)
+        if pend_cache > 0:
+            pendientes = pend_cache
 
     actualizacion_disp = pendientes > 0
     estado_cache = cache.get("estado") or "sin_conexion"
@@ -655,12 +728,12 @@ def obtener_estado_actualizacion(
                 "ts": time.time(),
                 "ultima_verificacion": ahora.isoformat(),
                 "estado": res_api["estado"],
-                "version_remota": None,
+                "version_remota": res_api.get("version_remota"),
                 "commit_remoto": res_api.get("commit_remoto"),
                 "commit_remoto_corto": res_api.get("commit_remoto_corto"),
                 "commit_remoto_fecha": res_api.get("commit_remoto_fecha"),
                 "commit_remoto_mensaje": res_api.get("commit_remoto_mensaje"),
-                "commits_pendientes": 0,
+                "commits_pendientes": int(res_api.get("commits_pendientes") or 0),
                 "historial_pendiente": [],
                 "detalle": res_api["detalle"],
             }
@@ -830,7 +903,7 @@ def _guardar_respaldo_pre_update(db: Session) -> str:
 def _programar_reinicio(repo_dir: Path) -> bool:
     if os.getenv("ET_DISABLE_SELF_RESTART", "").strip().lower() in ("1", "true", "yes"):
         return False
-    if repo_dir.resolve() != PROJECT_ROOT.resolve():
+    if repo_dir.resolve() != rutas.directorio_portable().resolve():
         return False
 
     if "--reload" in sys.argv:

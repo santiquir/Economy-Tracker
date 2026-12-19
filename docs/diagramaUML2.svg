@@ -47,7 +47,7 @@
   <text x="50" y="352" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">ia.py</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">/estado /configuracion /analizar</tspan></text>
   <text x="50" y="372" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">preferencias / respaldo / divisas / actualizaciones</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">UI + GitHub</tspan></text>
   <line x1="40" y1="388" x2="400" y2="388" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="50" y="404" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">main.py (v1.5.0)</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Alembic 0002 + 12 routers + /health</tspan></text>
+  <text x="50" y="404" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">main.py (v1.6.0)</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Alembic 0002 + 12 routers + /sistema/escritorio</tspan></text>
 </g><g class="class-node" data-id="Services">
   <rect x="450" y="230" width="360" height="170" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
   <rect x="450" y="230" width="360" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />

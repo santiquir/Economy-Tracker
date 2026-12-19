@@ -909,6 +909,37 @@ async function init() {
   await Promise.all([verificarHealth(), refreshCatalogs()]);
   await renderVistaActual();
   verificarAvisoActualizacion();
+  iniciarSesionEscritorio();
+}
+
+async function iniciarSesionEscritorio() {
+  if (typeof EventSource === "undefined") return;
+  try {
+    const info = await api.estadoEscritorio();
+    if (!info?.modo_escritorio || !info?.auto_apagado) return;
+    const cid =
+      (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    const es = new EventSource(`/sistema/escritorio/sesion?cid=${encodeURIComponent(cid)}`);
+    let cerrado = false;
+    const cerrar = () => {
+      if (cerrado) return;
+      cerrado = true;
+      try {
+        es.close();
+      } catch {
+        // Ignorar errores al cerrar EventSource
+      }
+      try {
+        navigator.sendBeacon?.(`/sistema/escritorio/cerrar?cid=${encodeURIComponent(cid)}`);
+      } catch {
+        // Ignorar errores de sendBeacon
+      }
+    };
+    window.addEventListener("pagehide", cerrar, { once: true });
+    window.addEventListener("beforeunload", cerrar, { once: true });
+  } catch {
+    // En modo servidor web estándar el endpoint no afecta el flujo normal
+  }
 }
 
 init();

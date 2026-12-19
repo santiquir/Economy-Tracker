@@ -6,11 +6,14 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker, Session
 
-load_dotenv()
+import rutas
 
-# 1. URL de conexión: por defecto apunta a finanzas.db en el directorio raíz del proyecto
-SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./finanzas.db")
-SQLALCHEMY_ECHO = os.getenv("SQL_ECHO", "true").lower() in ("1", "true", "yes")
+load_dotenv(rutas.directorio_portable() / ".env")
+
+# 1. URL de conexión: por defecto apunta a finanzas.db en el directorio portable
+SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL") or rutas.url_sqlite_por_defecto()
+_DEFAULT_ECHO = "false" if rutas.es_ejecutable_congelado() else "true"
+SQLALCHEMY_ECHO = os.getenv("SQL_ECHO", _DEFAULT_ECHO).lower() in ("1", "true", "yes")
 
 connect_args = (
     {"check_same_thread": False}

@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import models
+import rutas
 import schemas
 from services import reportes as reportes_service
 from services.fechas import mes_actual_utc
@@ -19,9 +20,6 @@ from services.ia_proveedores import (
     requiere_api_key,
 )
 
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-PROMPT_BASE_DEFAULT_PATH = PROJECT_ROOT / "prompts" / "sistema_financiero.md"
 
 PROMPT_BASE_RESPALDO = (
     "Sos un analista de finanzas personales riguroso, claro y accionable. "
@@ -72,11 +70,24 @@ def _defaults_entorno() -> tuple[str, str, str | None]:
 def cargar_prompt_base() -> tuple[str, bool, str]:
     """Lee el prompt maestro editable (.md). Si falta o falla, usa respaldo seguro."""
     ruta_env = os.getenv("IA_PROMPT_PATH", "").strip()
-    ruta = Path(ruta_env) if ruta_env else PROMPT_BASE_DEFAULT_PATH
+    portable_root = rutas.directorio_portable()
+    bundle_root = rutas.directorio_bundle()
+    if ruta_env:
+        ruta = Path(ruta_env)
+    else:
+        prompt_portable = portable_root / "prompts" / "sistema_financiero.md"
+        ruta = (
+            prompt_portable
+            if prompt_portable.is_file()
+            else bundle_root / "prompts" / "sistema_financiero.md"
+        )
     try:
-        ruta_mostrar = str(ruta.relative_to(PROJECT_ROOT))
+        ruta_mostrar = str(ruta.relative_to(portable_root))
     except ValueError:
-        ruta_mostrar = str(ruta)
+        try:
+            ruta_mostrar = str(ruta.relative_to(bundle_root))
+        except ValueError:
+            ruta_mostrar = str(ruta)
 
     try:
         contenido = ruta.read_text(encoding="utf-8").strip()

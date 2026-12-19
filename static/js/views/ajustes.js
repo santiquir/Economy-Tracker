@@ -1236,9 +1236,15 @@ async function renderTabActualizaciones(panel, ctx, { forzar = false } = {}) {
 
           <div class="form-actions" style="margin-top:14px;">
             <button type="button" class="btn btn-secondary" id="btn-upd-omitir-tab">Omitir esta versión</button>
-            <button type="button" class="btn btn-primary" id="btn-upd-aplicar" ${est.puede_actualizar_automaticamente ? "" : "disabled"}>
-              ⬇ Actualizar servidor ahora
-            </button>
+            ${
+              est.es_repositorio_git
+                ? `<button type="button" class="btn btn-primary" id="btn-upd-aplicar" ${est.puede_actualizar_automaticamente ? "" : "disabled"}>
+                    ⬇ Actualizar servidor ahora
+                  </button>`
+                : `<a class="btn btn-primary" href="https://github.com/${encodeURI(est.repo)}/releases" target="_blank" rel="noopener">
+                    ↗ Descargar nueva versión en GitHub Releases
+                  </a>`
+            }
           </div>
         </section>
       `

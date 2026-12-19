@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 import models  # noqa: F401
+import rutas
 from database import engine
 from routers import (
     actualizaciones,
@@ -13,6 +14,7 @@ from routers import (
     categorias,
     cuentas,
     divisas,
+    escritorio,
     ia,
     preferencias,
     presupuestos,
@@ -39,7 +41,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_DIR = rutas.directorio_bundle() / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 app.include_router(cuentas.router)
@@ -54,6 +56,7 @@ app.include_router(preferencias.router)
 app.include_router(respaldo.router)
 app.include_router(divisas.router)
 app.include_router(actualizaciones.router)
+app.include_router(escritorio.router)
 
 
 @app.get("/", include_in_schema=False)

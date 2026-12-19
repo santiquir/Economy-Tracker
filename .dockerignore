@@ -16,3 +16,9 @@ docker_data/
 .antigravity/
 .vscode/
 tests/
+build/
+dist/
+scripts/
+.github/
+Iniciar_EconomyTracker.*
+requirements-build.txt

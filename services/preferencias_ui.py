@@ -10,10 +10,10 @@ import time
 from fastapi import HTTPException, status
 from pydantic import ValidationError
 
+import rutas
 import schemas
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MAX_IMAGEN_BYTES = 5 * 1024 * 1024  # 5 MiB
 
 MIME_POR_EXT = {
@@ -32,7 +32,7 @@ def _directorio_datos() -> Path:
     custom = os.getenv("UI_DATA_DIR", "").strip()
     if custom:
         return Path(custom)
-    return PROJECT_ROOT / "user_data"
+    return rutas.directorio_portable() / "user_data"
 
 
 def _ruta_archivo_prefs() -> Path:

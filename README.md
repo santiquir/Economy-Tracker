@@ -1,6 +1,6 @@
 # EconomyTracker
 
-![Versión](https://img.shields.io/badge/versión-1.5.0-10b981)
+![Versión](https://img.shields.io/badge/versión-1.6.0-10b981)
 ![Python](https://img.shields.io/badge/Python-3.13-3b82f6)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688)
 ![SQLite](https://img.shields.io/badge/SQLite-SQLAlchemy_2.0-003b57)
@@ -16,10 +16,11 @@
 
 - [Características principales](#características-principales)
 - [Arquitectura y diagramas](#arquitectura-y-diagramas)
-- [Instalación local](#instalación-local)
-  - [Windows](#windows-powershell)
+- [Instalación y uso diario (1 clic)](#instalación-y-uso-diario-1-clic)
+  - [Windows](#windows)
   - [Linux](#linux)
   - [Android](#android)
+  - [Compilar tu propio ejecutable](#compilar-tu-propio-ejecutable)
 - [Montar un servidor](#montar-un-servidor)
   - [Opción 1: Docker Compose](#opción-1-docker-compose)
   - [Opción 2: Servidor nativo en red local (LAN)](#opción-2-servidor-nativo-en-red-local-lan)
@@ -57,8 +58,8 @@ flowchart TB
         MAN["Manifest PWA + Icono SVG"]
     end
 
-    subgraph Server["Backend FastAPI (v1.5.0)"]
-        API["12 Routers REST (62 operaciones OpenAPI)"]
+    subgraph Server["Backend FastAPI (v1.6.0)"]
+        API["12 Routers REST + /sistema/escritorio"]
         SVC["Capa de Servicios (reglas atómicas y negocio)"]
         ALM["Alembic (migraciones automáticas)"]
     end
@@ -218,72 +219,83 @@ sequenceDiagram
 
 ### Diagrama de clases y componentes UML 2
 
-![Diagrama de Clases y Componentes UML 2 — EconomyTracker v1.5.0](docs/diagramaUML2.svg)
+![Diagrama de Clases y Componentes UML 2 — EconomyTracker v1.6.0](docs/diagramaUML2.svg)
 
 ---
 
-## Instalación local
+## Instalación y uso diario (1 clic)
 
-**Requisitos previos:** Python **3.11+** (recomendado **3.13**) y **Git**.
+EconomyTracker está pensado para que abrirlo todos los días sea tan simple como cualquier programa de escritorio: **sin consola negra, con ventana propia tipo app, cierre automático al cerrar la ventana y modo portable** (`finanzas.db`, `.env` y `user_data/` viven junto al ejecutable).
 
-### Windows (PowerShell)
+### Windows
 
-1. Abrí PowerShell en la carpeta donde quieras guardar el proyecto y clonalo desde `main`:
+#### Opción A (recomendada): Ejecutable portable sin instalar Python
+
+1. Descargá `EconomyTracker-Windows-x64.zip` desde la sección **Releases** de GitHub y descomprimilo en la carpeta que prefieras.
+2. Hacé doble clic en **`EconomyTracker.exe`**.
+   - Se abre en una ventana propia tipo aplicación (sin barra de direcciones ni consola negra).
+   - Cuando cerrás la ventana, el servidor local se apaga automáticamente.
+   - Si querés actualizar a una versión nueva, reemplazá solo `EconomyTracker.exe` conservando `finanzas.db`, `.env` y `user_data/`.
+
+> Para usarlo como servidor en tu red local (LAN) desde el ejecutable, ejecutá `EconomyTracker.exe --servidor`.
+
+#### Opción B: Lanzador de 1 clic desde el repositorio
+
+1. Cloná o descargá el repositorio (`main`).
+2. Hacé doble clic en **`Iniciar_EconomyTracker.vbs`**.
+   - La primera vez prepara `venv`, instala dependencias y crea el acceso directo **`EconomyTracker`** en tu Escritorio.
+   - A partir de ahí, hacé doble clic en el ícono del Escritorio para abrirla al instante.
+
+<details>
+<summary>Instalación manual por consola (avanzado)</summary>
 
 ```powershell
 git clone -b main https://github.com/santiquir/Economy-Tracker.git
 cd Economy-Tracker
-```
-
-2. Creá y activá el entorno virtual:
-
-```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-```
-
-> **¿Error de política de ejecución en PowerShell?** Si Windows bloquea `Activate.ps1`, ejecutá primero:
-> `Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process`
-> y luego volvé a activar el entorno virtual.
-
-3. Instalá las dependencias y copiá la plantilla de configuración (opcional):
-
-```powershell
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 Copy-Item .env.example .env
-```
-
-4. Iniciá la aplicación:
-
-```powershell
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-5. Abrí `http://127.0.0.1:8000` en tu navegador. La documentación interactiva de la API queda disponible en `http://127.0.0.1:8000/docs`.
+> Si PowerShell bloquea `Activate.ps1`, ejecutá primero: `Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process`.
+
+</details>
 
 ---
 
 ### Linux
 
-1. Instalá Python, `venv` y Git según tu distribución:
+#### Opción A (recomendada): Ejecutable portable sin instalar Python
 
-- **Debian / Ubuntu:**
-  ```bash
-  sudo apt update && sudo apt install -y python3 python3-venv python3-pip git
-  ```
-- **Fedora:**
-  ```bash
-  sudo dnf install -y python3 python3-pip git
-  ```
-- **Arch Linux:**
-  ```bash
-  sudo pacman -S --needed python git
-  ```
+1. Descargá `EconomyTracker-Linux-x64.tar.gz` desde la sección **Releases** de GitHub y descomprimilo:
+   ```bash
+   tar -xzf EconomyTracker-Linux-x64.tar.gz -C EconomyTracker
+   cd EconomyTracker
+   chmod +x EconomyTracker
+   ./EconomyTracker
+   ```
+   - Abre la ventana tipo app y se apaga sola al cerrarla. Todos tus datos quedan en esa misma carpeta.
+   - Para modo servidor LAN: `./EconomyTracker --servidor`.
 
-2. Cloná el repositorio, creá el entorno virtual e instalá dependencias:
+#### Opción B: Lanzador de 1 clic desde el repositorio
+
+1. Cloná el repositorio (`main`) y ejecutá una sola vez:
+   ```bash
+   ./Iniciar_EconomyTracker.sh
+   ```
+   - Crea `venv`, instala dependencias y agrega **EconomyTracker** a tu menú de aplicaciones (`~/.local/share/applications/economytracker.desktop`).
+   - En el uso diario podés abrirlo directamente desde el menú de aplicaciones sin usar la terminal.
+
+<details>
+<summary>Instalación manual por consola (avanzado)</summary>
 
 ```bash
+# Debian / Ubuntu: sudo apt install -y python3 python3-venv python3-pip git
+# Fedora:          sudo dnf install -y python3 python3-pip git
+# Arch Linux:      sudo pacman -S --needed python git
 git clone -b main https://github.com/santiquir/Economy-Tracker.git
 cd Economy-Tracker
 python3 -m venv venv
@@ -291,59 +303,43 @@ source venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 cp .env.example .env
-```
-
-3. Iniciá EconomyTracker:
-
-```bash
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-4. Accedé desde tu navegador a `http://127.0.0.1:8000`.
+</details>
 
 ---
 
 ### Android
 
-Tenés dos formas de usar EconomyTracker en Android según cómo quieras alojar tus datos.
+#### Modo A (recomendado): App web instalable (PWA) conectada a tu PC o servidor
 
-#### Modo A: App web instalable (PWA) conectada a tu PC o servidor
+1. Dejá corriendo EconomyTracker en modo servidor (`EconomyTracker.exe --servidor`, Docker o `uvicorn main:app --host 0.0.0.0 --port 8000`).
+2. Desde Chrome en Android entrá a la URL de tu servidor (ej.: `http://192.168.1.50:8000` o tu dirección de Tailscale/HTTPS).
+3. Tocá el menú (`⋮`) → **"Instalar app"** o **"Agregar a la pantalla principal"**.
 
-1. Dejá corriendo EconomyTracker en tu PC o servidor escuchando en `0.0.0.0:8000` (ver sección [Montar un servidor](#montar-un-servidor)).
-2. Desde Chrome (u otro navegador compatible) en Android, entrá a la URL de tu servidor (por ejemplo `http://192.168.1.50:8000` o tu dominio HTTPS).
-3. Abrí el menú del navegador (`⋮`) y elegí **"Instalar app"** o **"Agregar a la pantalla principal"**.
-4. EconomyTracker se abrirá en pantalla completa con su propio ícono gracias a `static/manifest.json` y `static/icon.svg`.
+#### Modo B: Auto-hospedado en el celular con 1 comando + ícono de 1 toque
 
-#### Modo B: Servidor 100% autónomo dentro de Android con Termux
-
-> Instalá **Termux** desde **F-Droid** (la versión de Play Store está desactualizada).
-
-1. Actualizá paquetes e instalá Python y Git:
+1. Instalá **Termux** y **Termux:Widget** desde **F-Droid** (no desde Play Store).
+2. Abrí Termux y pegá **este único comando**:
 
 ```bash
-pkg update && pkg upgrade -y
-pkg install -y python git
+curl -fsSL https://raw.githubusercontent.com/santiquir/Economy-Tracker/main/scripts/instalar_android.sh | bash
 ```
 
-2. Cloná el proyecto, creá el entorno virtual e instalá dependencias:
+3. Mantené presionada la pantalla de inicio → **Widgets** → **Termux:Widget** y agregalo.
+4. Para usarla todos los días, tocá **`EconomyTracker`** (levanta el servidor solo y abre la app) y **`Detener EconomyTracker`** cuando termines.
 
-```bash
-git clone -b main https://github.com/santiquir/Economy-Tracker.git
-cd Economy-Tracker
-python -m venv venv
-source venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-cp .env.example .env
-```
+---
 
-3. Iniciá el servidor local en el celular:
+### Compilar tu propio ejecutable
 
-```bash
-uvicorn main:app --host 127.0.0.1 --port 8000
-```
+Si preferís generar el binario portable localmente desde el código fuente:
 
-4. Abrí `http://127.0.0.1:8000` en el navegador del celular. Para evitar que Android suspenda Termux en segundo plano, activá `termux-wake-lock` antes de iniciar `uvicorn` (podés liberarlo con `termux-wake-unlock` al detenerlo).
+- **Windows:** doble clic en `scripts\compilar_windows.bat`.
+- **Linux:** `./scripts/compilar_linux.sh`.
+
+El paquete listo para copiar a cualquier carpeta queda en `dist/EconomyTracker-Portable/`. Además, el workflow [build-executables.yml](.github/workflows/build-executables.yml) compila automáticamente ambos binarios y los adjunta a cada **Release** al publicar un tag `v*`.
 
 ---
 

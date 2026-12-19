@@ -10,3 +10,7 @@ __pycache__/
 .vscode/
 user_data/
 docker_data/
+build/
+dist/
+*.log
+*.spec

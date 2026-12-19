@@ -163,4 +163,7 @@ export const api = {
     request("/actualizaciones/configuracion", { method: "PATCH", body: payload }),
   aplicarActualizacion: (payload = {}) =>
     request("/actualizaciones/aplicar", { method: "POST", body: payload }),
+
+  // Control interno de sesión en modo escritorio
+  estadoEscritorio: () => request("/sistema/escritorio/estado"),
 };
