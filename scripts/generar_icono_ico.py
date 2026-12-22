@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera static/icon.ico (PNG 64x64 embebido en contenedor ICO) usando solo stdlib."""
+"""Genera static/icon.ico minimalista (PNG 64x64 embebido en contenedor ICO) usando solo stdlib."""
 
 import math
 from pathlib import Path
@@ -25,18 +25,18 @@ def _blend(dst: tuple[float, float, float, float], src: tuple[float, float, floa
     out_a = sa + da * (1.0 - sa)
     if out_a <= 1e-6:
         return (0.0, 0.0, 0.0, 0.0)
-    out_r = (sr * sa + dr * da * (1.0 - sa)) / out_a
-    out_g = (sg * sa + dg * da * (1.0 - sa)) / out_a
-    out_b = (sb * sa + db * da * (1.0 - sa)) / out_a
-    return (out_r, out_g, out_b, out_a)
+    return (
+        (sr * sa + dr * da * (1.0 - sa)) / out_a,
+        (sg * sa + dg * da * (1.0 - sa)) / out_a,
+        (sb * sa + db * da * (1.0 - sa)) / out_a,
+        out_a,
+    )
 
 
 def _rounded_rect_sdf(x: float, y: float, cx: float, cy: float, hx: float, hy: float, r: float) -> float:
     dx = abs(x - cx) - (hx - r)
     dy = abs(y - cy) - (hy - r)
-    ox = max(dx, 0.0)
-    oy = max(dy, 0.0)
-    return math.hypot(ox, oy) + min(max(dx, dy), 0.0) - r
+    return math.hypot(max(dx, 0.0), max(dy, 0.0)) + min(max(dx, dy), 0.0) - r
 
 
 def _segment_dist(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
@@ -47,20 +47,17 @@ def _segment_dist(px: float, py: float, ax: float, ay: float, bx: float, by: flo
     return math.hypot(px - (ax + t * vx), py - (ay + t * vy))
 
 
-def _dist_monograma_b(px: float, py: float) -> float:
-    """Forma vectorial simple de '₿' (barras verticales + doble panza redondeada)."""
-    # Coordenadas normalizadas sobre 64x64
+def _dist_monograma_et(px: float, py: float) -> float:
+    """Monograma geométrico limpio 'ET' centrado sobre lienzo 64x64."""
     dists = [
-        _segment_dist(px, py, 24.0, 18.0, 24.0, 46.0),  # asta izquierda
-        _segment_dist(px, py, 29.0, 13.5, 29.0, 19.0),  # trazo superior 1
-        _segment_dist(px, py, 34.5, 13.5, 34.5, 19.0),  # trazo superior 2
-        _segment_dist(px, py, 29.0, 45.0, 29.0, 50.5),  # trazo inferior 1
-        _segment_dist(px, py, 34.5, 45.0, 34.5, 50.5),  # trazo inferior 2
-        _segment_dist(px, py, 24.0, 19.0, 35.0, 19.0),  # techo superior
-        _segment_dist(px, py, 24.0, 31.5, 36.0, 31.5),  # barra media
-        _segment_dist(px, py, 24.0, 45.0, 36.5, 45.0),  # base inferior
-        abs(math.hypot(px - 35.0, py - 25.25) - 6.25) if px >= 34.5 else 99.0,  # curva sup
-        abs(math.hypot(px - 36.2, py - 38.25) - 6.75) if px >= 35.5 else 99.0,  # curva inf
+        # Letra E
+        _segment_dist(px, py, 16.5, 20.5, 16.5, 43.5),
+        _segment_dist(px, py, 16.5, 20.5, 29.0, 20.5),
+        _segment_dist(px, py, 16.5, 32.0, 26.5, 32.0),
+        _segment_dist(px, py, 16.5, 43.5, 29.0, 43.5),
+        # Letra T
+        _segment_dist(px, py, 34.5, 20.5, 48.0, 20.5),
+        _segment_dist(px, py, 41.25, 20.5, 41.25, 43.5),
     ]
     return min(dists)
 
@@ -70,43 +67,28 @@ def generar_png_rgba(size: int = 64) -> bytes:
     cx = (size - 1) / 2.0
     cy = (size - 1) / 2.0
     for y in range(size):
-        raw_rows.append(0)  # filter type 0
+        raw_rows.append(0)
         for x in range(size):
             px = x + 0.5
             py = y + 0.5
-            d_box = _rounded_rect_sdf(px, py, cx, cy, 29.0, 29.0, 13.0)
-            t = max(0.0, min(1.0, (px + py) / (2.0 * size)))
-            # Fondo degradado #141c28 -> #0f141c
-            bg_r = 20.0 * (1.0 - t) + 15.0 * t
-            bg_g = 28.0 * (1.0 - t) + 20.0 * t
-            bg_b = 40.0 * (1.0 - t) + 28.0 * t
-            # Borde degradado #3b82f6 -> #10b981
-            ac_r = 59.0 * (1.0 - t) + 16.0 * t
-            ac_g = 130.0 * (1.0 - t) + 185.0 * t
-            ac_b = 246.0 * (1.0 - t) + 129.0 * t
-
+            d_box = _rounded_rect_sdf(px, py, cx, cy, 29.0, 29.0, 11.0)
             color = (0.0, 0.0, 0.0, 0.0)
             alpha_box = max(0.0, min(1.0, 0.7 - d_box))
             if alpha_box > 0.0:
-                color = (bg_r, bg_g, bg_b, alpha_box)
+                # Fondo sobrio #0c0d10
+                color = (12.0, 13.0, 16.0, alpha_box)
 
-                # Halo circular interior
-                d_circle = math.hypot(px - cx, py - cy) - 18.0
-                alpha_halo = max(0.0, min(1.0, 0.7 - d_circle)) * 0.22
-                if alpha_halo > 0.0:
-                    color = _blend(color, (ac_r, ac_g, ac_b, alpha_halo))
-
-                # Borde del icono
-                d_border = abs(d_box + 1.6) - 1.5
+                # Borde fino #363d4a
+                d_border = abs(d_box + 1.2) - 1.1
                 alpha_border = max(0.0, min(1.0, 0.7 - d_border))
                 if alpha_border > 0.0:
-                    color = _blend(color, (ac_r, ac_g, ac_b, alpha_border))
+                    color = _blend(color, (54.0, 61.0, 74.0, alpha_border))
 
-                # Monograma central ₿ en #f8fafc
-                d_glyph = _dist_monograma_b(px, py) - 2.1
+                # Monograma ET en #ededf0
+                d_glyph = _dist_monograma_et(px, py) - 2.15
                 alpha_glyph = max(0.0, min(1.0, 0.7 - d_glyph))
                 if alpha_glyph > 0.0:
-                    color = _blend(color, (248.0, 250.0, 252.0, alpha_glyph))
+                    color = _blend(color, (237.0, 237.0, 240.0, alpha_glyph))
 
             r, g, b, a = color
             raw_rows.extend((_clamp_u8(r), _clamp_u8(g), _clamp_u8(b), _clamp_u8(a)))
@@ -122,18 +104,18 @@ def generar_png_rgba(size: int = 64) -> bytes:
 
 
 def construir_ico_desde_png(png_bytes: bytes, size: int = 64) -> bytes:
-    header = struct.pack("<HHH", 0, 1, 1)  # reservado=0, tipo=1(ICO), cantidad=1
+    header = struct.pack("<HHH", 0, 1, 1)
     dim = 0 if size >= 256 else size
     entry = struct.pack(
         "<BBBBHHII",
-        dim,  # ancho
-        dim,  # alto
-        0,  # paleta
-        0,  # reservado
-        1,  # planos
-        32,  # bpp
+        dim,
+        dim,
+        0,
+        0,
+        1,
+        32,
         len(png_bytes),
-        6 + 16,  # offset del PNG
+        6 + 16,
     )
     return header + entry + png_bytes
 

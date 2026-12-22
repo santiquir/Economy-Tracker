@@ -10,10 +10,10 @@ import {
   resolverTituloWidget,
 } from "/static/js/dashboard_widgets.js";
 import { escapeHtml, formatearMesLegible } from "/static/js/format.js";
+import { ICONS } from "/static/js/icons.js";
 
 const WIDGET_ICONOS_RAPIDOS = [
-  "📊", "🏛️", "📈", "📉", "⚖️", "🎯", "🐷", "📝", "🕒", "☑️",
-  "🔔", "⏱️", "🔥", "🖩", "📅", "💵", "💎", "⚡", "🏦", "⭐",
+  "$", "US$", "€", "%", "◈", "◇", "○", "▪", "↗", "↘", "⇄", "∑", "≡", "•", "#",
 ];
 
 const COLS_POR_ANCHO = { sm: 3, md: 4, lg: 6, xl: 8, full: 12 };
@@ -264,7 +264,7 @@ export async function renderDashboard(container, ctx, opciones = {}) {
                       <div class="widget-catalog-item">
                         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
                           <div style="display:flex;align-items:center;gap:8px;">
-                            <span style="font-size:18px;" aria-hidden="true">${escapeHtml(def.icono)}</span>
+                            ${def.icono ? `<span aria-hidden="true">${escapeHtml(def.icono)}</span>` : ""}
                             <strong>${escapeHtml(def.titulo)}</strong>
                           </div>
                           ${badgeTxt}
@@ -380,11 +380,11 @@ export async function renderDashboard(container, ctx, opciones = {}) {
       <div class="onboarding-actions">
         ${
           iaDisponible
-            ? `<button type="button" class="btn btn-ia" id="btn-dash-ia">✦ Analizar mes con IA</button>`
+            ? `<button type="button" class="btn btn-secondary" id="btn-dash-ia">Analizar mes con IA</button>`
             : ""
         }
         <button type="button" class="btn ${editando ? "btn-primary" : "btn-secondary"}" id="btn-toggle-pizarra">
-          ${editando ? "✓ Terminar edición" : "🧩 Personalizar pizarra"}
+          ${editando ? "Finalizar edición" : "Personalizar pizarra"}
         </button>
       </div>
     </div>
@@ -398,8 +398,8 @@ export async function renderDashboard(container, ctx, opciones = {}) {
         </div>
         <div class="onboarding-actions">
           <button type="button" class="btn btn-primary btn-sm" id="btn-catalogo-widgets">+ Agregar widgets</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-compactar-pizarra" title="Reacomoda todo eliminando filas o espacios vacíos">⊞ Compactar espacios</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-pizarra">↺ Restaurar pizarra</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-compactar-pizarra" title="Reacomoda todo eliminando filas o espacios vacíos">Compactar espacios</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-pizarra">Restaurar pizarra</button>
         </div>
       </section>
     `
@@ -486,7 +486,7 @@ export async function renderDashboard(container, ctx, opciones = {}) {
     const abrirModalPersonalizarWidget = (wItem, wDef) => {
       const iconoOrig = wDef?.icono || "";
       const tituloOrig = wDef?.titulo || wItem.tipo;
-      const mostrarInicial = wItem.config?.mostrar_icono !== false;
+      const tieneIconoEfectivo = Boolean(resolverIconoWidget(wItem, wDef));
       const tituloInicial =
         typeof wItem.config?.titulo_custom === "string" ? wItem.config.titulo_custom : "";
       const iconoInicial =
@@ -505,18 +505,18 @@ export async function renderDashboard(container, ctx, opciones = {}) {
 
             <label class="switch-row form-field full" style="cursor:pointer;">
               <div>
-                <strong>Mostrar icono en el widget</strong>
-                <div class="card-subtitle">Desactivalo si preferís un encabezado limpio sin icono</div>
+                <strong>Mostrar símbolo junto al título</strong>
+                <div class="card-subtitle">Mantenelo desactivado para un encabezado limpio</div>
               </div>
               <span class="switch">
-                <input type="checkbox" id="wc-mostrar-icono" ${mostrarInicial ? "checked" : ""}>
+                <input type="checkbox" id="wc-mostrar-icono" ${tieneIconoEfectivo ? "checked" : ""}>
                 <span class="switch-slider"></span>
               </span>
             </label>
 
             <div class="form-field full" id="wc-icono-wrap">
-              <label for="wc-icono">Icono o símbolo</label>
-              <input id="wc-icono" type="text" maxlength="8" class="input" value="${escapeHtml(iconoInicial)}" placeholder="${escapeHtml(iconoOrig || "Ej. ⭐")}">
+              <label for="wc-icono">Símbolo</label>
+              <input id="wc-icono" type="text" maxlength="8" class="input" value="${escapeHtml(iconoInicial)}" placeholder="Ej. $ o ◈">
               <div class="emoji-picker-grid" style="margin-top:8px;">
                 ${WIDGET_ICONOS_RAPIDOS.map(
                   (ico) =>
@@ -583,15 +583,16 @@ export async function renderDashboard(container, ctx, opciones = {}) {
             if (nuevoTitulo) cfg.titulo_custom = nuevoTitulo;
             else delete cfg.titulo_custom;
 
-            if (mostrar) {
+            if (mostrar && nuevoIcono) {
               delete cfg.mostrar_icono;
-              if (nuevoIcono && nuevoIcono !== iconoOrig) {
+              if (nuevoIcono !== iconoOrig) {
                 cfg.icono_custom = nuevoIcono;
               } else {
                 delete cfg.icono_custom;
               }
             } else {
               cfg.mostrar_icono = false;
+              delete cfg.icono_custom;
             }
 
             target.config = cfg;
@@ -614,9 +615,9 @@ export async function renderDashboard(container, ctx, opciones = {}) {
       editBar.innerHTML = `
         <span class="widget-drag-handle" title="Arrastrá a cualquier lugar del tablero">⋮⋮ ${escapeHtml(tituloBarra)}</span>
         <div class="widget-edit-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-customize="1" title="Cambiar nombre e icono">✏️</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-center="1" title="Centrar en su fila">⬌</button>
-          <button type="button" class="btn btn-danger btn-sm" data-remove="1" title="Quitar de la pizarra">✕</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-customize="1" title="Cambiar nombre e icono">${ICONS.edit}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-center="1" title="Centrar en su fila">${ICONS.center}</button>
+          <button type="button" class="btn btn-danger btn-sm" data-remove="1" title="Quitar de la pizarra">${ICONS.close}</button>
         </div>
       `;
 

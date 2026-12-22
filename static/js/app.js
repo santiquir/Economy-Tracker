@@ -11,6 +11,7 @@ import {
   setMoneda,
 } from "/static/js/format.js";
 import { aplicarPreferenciasVisuales } from "/static/js/theme.js";
+import { ICONS } from "/static/js/icons.js";
 import { renderAhorros } from "/static/js/views/ahorros.js";
 import { renderAjustes } from "/static/js/views/ajustes.js";
 import { renderCuentasCategorias } from "/static/js/views/cuentas_categorias.js";
@@ -133,7 +134,7 @@ function aplicarEstadoSidebar(colapsada) {
     dom.sidebarCollapseBtn.setAttribute("aria-label", texto);
     dom.sidebarCollapseBtn.title = texto;
     const iconSpan = dom.sidebarCollapseBtn.querySelector("span");
-    if (iconSpan) iconSpan.textContent = colapsada ? "»" : "«";
+    if (iconSpan) iconSpan.innerHTML = colapsada ? ICONS.chevronRight : ICONS.chevronLeft;
   }
 }
 
@@ -149,11 +150,11 @@ function alternarSidebar() {
 
 function sincronizarControlesTopbar() {
   const modo = state.preferencias?.modo || document.documentElement.getAttribute("data-theme") || "dark";
-  dom.themeIcon.textContent = modo === "dark" ? "☀️" : "🌙";
+  dom.themeIcon.innerHTML = modo === "dark" ? ICONS.sun : ICONS.moon;
   dom.globalCurrency.value = state.preferencias?.utilidades?.moneda || getMoneda();
   const priv = getPrivacidad();
   dom.privacyToggle.classList.toggle("btn-active-pill", priv);
-  dom.privacyIcon.textContent = priv ? "🙈" : "👁️";
+  dom.privacyIcon.innerHTML = priv ? ICONS.eyeOff : ICONS.eye;
 }
 
 function actualizarIndicadorIA() {
@@ -244,7 +245,6 @@ function renderBannerActualizacion() {
   const cantTxt = `${est.commits_pendientes} ${est.commits_pendientes === 1 ? "cambio nuevo" : "cambios nuevos"}`;
   banner.innerHTML = `
     <div class="update-banner-info">
-      <span style="font-size:18px;" aria-hidden="true">🚀</span>
       <div>
         <strong>Nueva actualización disponible (${escapeHtml(verTxt)})</strong>
         <span class="card-subtitle"> · ${escapeHtml(cantTxt)} en <code>${escapeHtml(est.rama)}</code> (opcional)</span>
@@ -549,7 +549,7 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
           alertAhorroEl.innerHTML = `
             <div class="warning-banner">
               <div>
-                <strong>⚠️ Tu saldo libre está en ${escapeHtml(formatearMoneda(0))}:</strong>
+                <strong>Saldo libre en ${escapeHtml(formatearMoneda(0))}:</strong>
                 todo tu dinero actual (${escapeHtml(formatearMoneda(totalAh))}) está reservado en tus ahorros. Si registrás este gasto, se descontará de tus ahorros.
               </div>
             </div>
@@ -560,7 +560,7 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
           alertAhorroEl.innerHTML = `
             <div class="warning-banner">
               <div>
-                <strong>⚠️ Vas a tocar tus ahorros:</strong>
+                <strong>Se utilizarán tus ahorros:</strong>
                 tu saldo libre es <strong>${escapeHtml(formatearMoneda(libre))}</strong>. Este gasto usará <strong>${escapeHtml(formatearMoneda(dif))}</strong> de tus ahorros.
               </div>
             </div>
@@ -670,12 +670,12 @@ async function ejecutarConConfirmacionAhorros(operacionFn) {
       const opcionesHtml = disponibles
         .map(
           (a) =>
-            `<option value="${a.id}">${escapeHtml(a.icono || "🐷")} ${escapeHtml(a.nombre)} (${escapeHtml(formatearMoneda(a.monto_actual))})</option>`
+            `<option value="${a.id}">${a.icono ? `${escapeHtml(a.icono)} ` : ""}${escapeHtml(a.nombre)} (${escapeHtml(formatearMoneda(a.monto_actual))})</option>`
         )
         .join("");
 
       openModal({
-        title: "⚠️ Vas a gastar tus ahorros",
+        title: "Confirmar uso de ahorros",
         html: `
           <div class="stack-list" style="gap:12px;">
             <div class="warning-banner">

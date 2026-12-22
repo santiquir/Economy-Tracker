@@ -152,8 +152,10 @@ class PreferenciasEtapa5TestCase(unittest.TestCase):
         self.assertEqual(prefs["preset"], "moderno")
         self.assertEqual(prefs["modo"], "dark")
         self.assertEqual(prefs["marca"]["titulo"], "EconomyTracker")
+        self.assertEqual(prefs["marca"]["logo_icono"], "ET")
         self.assertEqual(prefs["estilo"]["fuente"], "moderna")
-        self.assertEqual(prefs["colores_claro"]["border"], "#b0bfd4")
+        self.assertEqual(prefs["estilo"]["radio_bordes"], 8)
+        self.assertEqual(prefs["colores_claro"]["border"], "#c7cdd6")
 
         # 2. PATCH parcial y persistencia
         code, _, raw = self._request(
@@ -272,10 +274,34 @@ class PreferenciasEtapa5TestCase(unittest.TestCase):
         self.assertEqual(code, 404)
 
     def test_03_migracion_paleta_clara_legacy(self) -> None:
-        # Simular preferencias guardadas con la paleta clara anterior (#dce3ee / #f8fafd)
+        # Simular preferencias guardadas con la paleta clara/oscura anterior (#dce3ee / #0f141c)
         legacy = {
             "preset": "moderno",
             "modo": "light",
+            "marca": {
+                "titulo": "EconomyTracker",
+                "subtitulo": "Finanzas Personales",
+                "logo_tipo": "icono",
+                "logo_icono": "₿",
+            },
+            "estilo": {
+                "radio_bordes": 12,
+            },
+            "colores_oscuro": {
+                "bg_app": "#0f141c",
+                "bg_sidebar": "#121822",
+                "bg_surface": "#161d27",
+                "bg_elevated": "#1e2736",
+                "border": "#2a3649",
+                "text_primary": "#e6edf7",
+                "text_secondary": "#93a4bc",
+                "accent": "#3b82f6",
+                "btn_secondary_bg": "#1e2736",
+                "btn_secondary_text": "#e6edf7",
+                "ingreso": "#10b981",
+                "egreso": "#f43f5e",
+                "alerta": "#f59e0b",
+            },
             "colores_claro": {
                 "bg_app": "#f4f7fb",
                 "bg_sidebar": "#ffffff",
@@ -300,10 +326,13 @@ class PreferenciasEtapa5TestCase(unittest.TestCase):
         code, _, raw = self._request("GET", "/preferencias/")
         self.assertEqual(code, 200, raw.decode("utf-8"))
         act = json.loads(raw.decode("utf-8"))
-        self.assertEqual(act["colores_claro"]["border"], "#b0bfd4")
-        self.assertEqual(act["colores_claro"]["bg_elevated"], "#eef2f7")
-        self.assertEqual(act["colores_claro"]["bg_app"], "#e9eef5")
-        self.assertEqual(act["colores_claro"]["btn_secondary_bg"], "#eef2f7")
+        self.assertEqual(act["colores_claro"]["border"], "#c7cdd6")
+        self.assertEqual(act["colores_claro"]["bg_elevated"], "#f4f5f7")
+        self.assertEqual(act["colores_claro"]["bg_app"], "#f3f4f6")
+        self.assertEqual(act["colores_claro"]["btn_secondary_bg"], "#f4f5f7")
+        self.assertEqual(act["colores_oscuro"]["bg_app"], "#0c0d10")
+        self.assertEqual(act["estilo"]["radio_bordes"], 8)
+        self.assertEqual(act["marca"]["logo_icono"], "ET")
 
         # Limpiar estado al de fábrica al terminar
         self._request("POST", "/preferencias/reset", {})

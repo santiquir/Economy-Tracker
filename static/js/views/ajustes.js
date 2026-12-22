@@ -42,7 +42,7 @@ const GRUPOS_COLORES = [
   },
 ];
 
-const ICONOS_RAPIDOS = ["₿", "$", "◈", "⚡", "🏦", "💎", "🚀", "📈"];
+const ICONOS_RAPIDOS = ["ET", "$", "AR", "USD", "◈", "◇", "₿", "€"];
 
 const MODELO_SUGERIDO_PROVEEDOR = {
   gemini: "gemini-3.5-flash-lite",
@@ -217,7 +217,7 @@ async function renderTabApariencia(panel, prefsServer, ctx) {
                      value="${escapeHtml(est.fondo_imagen_url || "")}"
                      placeholder="https://... o subí un archivo PNG/JPG/WEBP/GIF">
               <label class="btn btn-secondary" style="cursor:pointer;">
-                📁 Subir fondo
+                Subir fondo
                 <input id="aj-fondo-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
               </label>
               <button type="button" class="btn btn-danger" id="aj-fondo-quitar">Quitar fondo</button>
@@ -483,7 +483,7 @@ function renderTabMarca(panel, prefs, ctx) {
                    value="${escapeHtml(m.logo_imagen_url || "")}"
                    placeholder="https://... o imagen subida">
             <label class="btn btn-secondary" style="cursor:pointer;">
-              📁 Subir logo
+              Subir logo
               <input id="m-imagen-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
             </label>
           </div>
@@ -520,11 +520,11 @@ function renderTabMarca(panel, prefs, ctx) {
       img.alt = "Logo";
       img.addEventListener("error", () => {
         prevBox.replaceChildren();
-        prevBox.textContent = inpIcono.value || "₿";
+        prevBox.textContent = inpIcono.value || "ET";
       });
       prevBox.appendChild(img);
     } else {
-      prevBox.textContent = inpIcono.value || "₿";
+      prevBox.textContent = inpIcono.value || "ET";
     }
   };
 
@@ -754,7 +754,7 @@ function renderTabUtilidades(panel, prefs, ctx) {
 
           <div class="switch-row">
             <div>
-              <strong>Modo Privacidad (👁️)</strong>
+              <strong>Modo Privacidad</strong>
               <div class="card-subtitle">Oculta todos los montos en pantalla ($ ••••••)</div>
             </div>
             <label class="switch">
@@ -1155,7 +1155,7 @@ async function renderTabActualizaciones(panel, ctx, { forzar = false } = {}) {
           </div>
           <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="badge ${badge.cls}">${escapeHtml(badge.texto)}</span>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-upd-buscar">🔄 Buscar actualizaciones ahora</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-upd-buscar">Buscar actualizaciones ahora</button>
           </div>
         </div>
 
@@ -1210,7 +1210,7 @@ async function renderTabActualizaciones(panel, ctx, { forzar = false } = {}) {
               ? `
             <div class="warning-banner" style="margin-top:12px;">
               <div>
-                <strong>⚠️ Archivos de código modificados localmente:</strong>
+                <strong>Archivos de código modificados localmente:</strong>
                 ${est.archivos_locales_modificados.map((f) => `<code>${escapeHtml(f)}</code>`).join(", ")}
                 <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
                   <input type="checkbox" id="chk-upd-stash">

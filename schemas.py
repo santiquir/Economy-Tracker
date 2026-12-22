@@ -441,8 +441,8 @@ class HitoAhorroResponse(BaseModel):
 class AhorroCreate(BaseModel):
     nombre: str = Field(min_length=1, max_length=100, examples=["Fondo de Emergencia"])
     descripcion: str = Field(default="", max_length=255)
-    icono: str = Field(default="🐷", max_length=16)
-    color: str = Field(default="#10b981", pattern=r"^#[0-9a-fA-F]{6}$")
+    icono: str = Field(default="", max_length=16)
+    color: str = Field(default="#22a06b", pattern=r"^#[0-9a-fA-F]{6}$")
     monto_objetivo: Decimal | None = Field(
         default=None, gt=0, max_digits=12, decimal_places=2
     )
@@ -728,7 +728,7 @@ class MarcaUI(BaseModel):
     titulo: str = Field(default="EconomyTracker", min_length=1, max_length=40)
     subtitulo: str = Field(default="Finanzas Personales", max_length=60)
     logo_tipo: Literal["icono", "imagen"] = "icono"
-    logo_icono: str = Field(default="₿", min_length=1, max_length=4)
+    logo_icono: str = Field(default="ET", min_length=1, max_length=4)
     logo_imagen_url: str | None = Field(default=None, max_length=300)
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
@@ -763,7 +763,7 @@ class EstiloUI(BaseModel):
     tarjetas_opacidad: int = Field(default=100, ge=55, le=100)
     tarjetas_blur: int = Field(default=0, ge=0, le=24)
     sombras: Literal["ninguna", "suave", "profunda", "glow"] = "suave"
-    radio_bordes: int = Field(default=12, ge=0, le=24)
+    radio_bordes: int = Field(default=8, ge=0, le=24)
     fuente: Literal["moderna", "tecnologica", "editorial", "geometrica"] = "moderna"
     tamano_fuente: int = Field(default=14, ge=12, le=17)
 
@@ -1062,8 +1062,8 @@ class AhorroRespaldoItem(BaseModel):
     id: int = Field(ge=1, le=MAX_SQLITE_ID)
     nombre: str = Field(min_length=1, max_length=100)
     descripcion: str = Field(default="", max_length=255)
-    icono: str = Field(default="🐷", max_length=16)
-    color: str = Field(default="#10b981", pattern=HEX_COLOR_PATTERN)
+    icono: str = Field(default="", max_length=16)
+    color: str = Field(default="#22a06b", pattern=HEX_COLOR_PATTERN)
     monto_objetivo: Decimal | None = Field(
         default=None, gt=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
     )

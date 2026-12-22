@@ -51,38 +51,38 @@ def preferencias_por_defecto() -> schemas.PreferenciasUI:
             titulo="EconomyTracker",
             subtitulo="Finanzas Personales",
             logo_tipo="icono",
-            logo_icono="₿",
+            logo_icono="ET",
             logo_imagen_url=None,
         ),
         colores_oscuro=schemas.PaletaColoresUI(
-            bg_app="#0f141c",
-            bg_sidebar="#121822",
-            bg_surface="#161d27",
-            bg_elevated="#1e2736",
-            border="#2a3649",
-            text_primary="#e6edf7",
-            text_secondary="#93a4bc",
-            accent="#3b82f6",
-            btn_secondary_bg="#1e2736",
-            btn_secondary_text="#e6edf7",
-            ingreso="#10b981",
-            egreso="#f43f5e",
-            alerta="#f59e0b",
+            bg_app="#0c0d10",
+            bg_sidebar="#101216",
+            bg_surface="#14171c",
+            bg_elevated="#1b1f26",
+            border="#262b35",
+            text_primary="#ededf0",
+            text_secondary="#8f96a3",
+            accent="#4c6ef5",
+            btn_secondary_bg="#1b1f26",
+            btn_secondary_text="#ededf0",
+            ingreso="#22a06b",
+            egreso="#e5484d",
+            alerta="#d97706",
         ),
         colores_claro=schemas.PaletaColoresUI(
-            bg_app="#e9eef5",
-            bg_sidebar="#ffffff",
+            bg_app="#f3f4f6",
+            bg_sidebar="#fafafa",
             bg_surface="#ffffff",
-            bg_elevated="#eef2f7",
-            border="#b0bfd4",
-            text_primary="#0f172a",
-            text_secondary="#475569",
-            accent="#2563eb",
-            btn_secondary_bg="#eef2f7",
-            btn_secondary_text="#0f172a",
-            ingreso="#059669",
-            egreso="#e11d48",
-            alerta="#d97706",
+            bg_elevated="#f4f5f7",
+            border="#c7cdd6",
+            text_primary="#111827",
+            text_secondary="#525866",
+            accent="#364fc7",
+            btn_secondary_bg="#f4f5f7",
+            btn_secondary_text="#111827",
+            ingreso="#15803d",
+            egreso="#dc2626",
+            alerta="#b45309",
         ),
         estilo=schemas.EstiloUI(
             fondo_imagen_url=None,
@@ -90,7 +90,7 @@ def preferencias_por_defecto() -> schemas.PreferenciasUI:
             tarjetas_opacidad=100,
             tarjetas_blur=0,
             sombras="suave",
-            radio_bordes=12,
+            radio_bordes=8,
             fuente="moderna",
             tamano_fuente=14,
         ),
@@ -123,15 +123,22 @@ def _guardar_prefs_sin_lock(prefs: schemas.PreferenciasUI) -> None:
     _escribir_atomico_bytes(_ruta_archivo_prefs(), contenido)
 
 
-def _migrar_paleta_clara_legacy(prefs: schemas.PreferenciasUI) -> schemas.PreferenciasUI:
+def _migrar_preferencias_legacy(prefs: schemas.PreferenciasUI) -> schemas.PreferenciasUI:
     claro = prefs.colores_claro
-    if claro.border.lower() == "#dce3ee" and claro.bg_elevated.lower() == "#f8fafd":
-        claro.border = "#b0bfd4"
-        claro.bg_elevated = "#eef2f7"
-        if claro.bg_app.lower() == "#f4f7fb":
-            claro.bg_app = "#e9eef5"
-        if claro.btn_secondary_bg.lower() == "#f8fafd":
-            claro.btn_secondary_bg = "#eef2f7"
+    if claro.border.lower() in ("#dce3ee", "#b0bfd4") and claro.bg_elevated.lower() in (
+        "#f8fafd",
+        "#eef2f7",
+    ):
+        claro.border = "#c7cdd6"
+        claro.bg_elevated = "#f4f5f7"
+        claro.bg_app = "#f3f4f6"
+        claro.bg_sidebar = "#fafafa"
+        claro.btn_secondary_bg = "#f4f5f7"
+        claro.text_secondary = "#525866"
+        claro.accent = "#364fc7"
+        claro.ingreso = "#15803d"
+        claro.egreso = "#dc2626"
+        claro.alerta = "#b45309"
     elif claro.border.lower() == "#e5e7eb" and claro.bg_elevated.lower() == "#f3f4f6":
         claro.border = "#b5bcc7"
         claro.bg_elevated = "#eaedf1"
@@ -139,6 +146,27 @@ def _migrar_paleta_clara_legacy(prefs: schemas.PreferenciasUI) -> schemas.Prefer
             claro.bg_app = "#f1f3f5"
         if claro.btn_secondary_bg.lower() == "#f3f4f6":
             claro.btn_secondary_bg = "#eaedf1"
+
+    oscuro = prefs.colores_oscuro
+    if prefs.preset == "moderno" and oscuro.bg_app.lower() == "#0f141c":
+        oscuro.bg_app = "#0c0d10"
+        oscuro.bg_sidebar = "#101216"
+        oscuro.bg_surface = "#14171c"
+        oscuro.bg_elevated = "#1b1f26"
+        oscuro.border = "#262b35"
+        oscuro.text_primary = "#ededf0"
+        oscuro.text_secondary = "#8f96a3"
+        oscuro.accent = "#4c6ef5"
+        oscuro.btn_secondary_bg = "#1b1f26"
+        oscuro.btn_secondary_text = "#ededf0"
+        oscuro.ingreso = "#22a06b"
+        oscuro.egreso = "#e5484d"
+        oscuro.alerta = "#d97706"
+        if prefs.estilo.radio_bordes == 12:
+            prefs.estilo.radio_bordes = 8
+        if prefs.marca.logo_icono == "₿":
+            prefs.marca.logo_icono = "ET"
+
     return prefs
 
 
@@ -149,7 +177,7 @@ def _leer_prefs_sin_lock() -> schemas.PreferenciasUI:
     try:
         raw = json.loads(ruta.read_text(encoding="utf-8"))
         prefs = schemas.PreferenciasUI.model_validate(raw)
-        return _migrar_paleta_clara_legacy(prefs)
+        return _migrar_preferencias_legacy(prefs)
     except Exception:
         return preferencias_por_defecto()
 

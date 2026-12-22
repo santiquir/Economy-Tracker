@@ -61,7 +61,7 @@ export async function renderCuentasCategorias(container, ctx) {
             <h2 class="card-title">Categorías</h2>
             <span class="card-subtitle">${state.categorias.length} registradas</span>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-cat-sugeridas">✦ Cargar sugeridas</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cat-sugeridas">Cargar sugeridas</button>
         </div>
 
         <form id="form-alta-categoria" class="inline-add-form">

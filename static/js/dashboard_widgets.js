@@ -1,6 +1,7 @@
 // static/js/dashboard_widgets.js
 import { api } from "/static/js/api.js";
 import { colorPorIndice, renderGraficoDona, renderGraficoEvolucion } from "/static/js/charts.js";
+import { ICONS } from "/static/js/icons.js";
 import {
   escapeHtml,
   formatearFechaHoraLocal,
@@ -185,9 +186,9 @@ function renderEstadoDivisaBadge(datosDivisas) {
     : datosDivisas.detalle_estado || "";
 
   if (datosDivisas.en_linea && !datosDivisas.desactualizado) {
-    return `<span class="badge badge-ingreso" title="${escapeHtml(fechaTxt)}">● En vivo</span>`;
+    return `<span class="badge badge-ingreso" title="${escapeHtml(fechaTxt)}">En vivo</span>`;
   }
-  return `<span class="badge badge-alerta" title="${escapeHtml(fechaTxt)}">⚡ Último guardado</span>`;
+  return `<span class="badge badge-alerta" title="${escapeHtml(fechaTxt)}">Caché local</span>`;
 }
 
 function enlazarRefrescoDivisa(el, ctx) {
@@ -195,7 +196,7 @@ function enlazarRefrescoDivisa(el, ctx) {
   if (!btn) return;
   btn.addEventListener("click", async () => {
     btn.disabled = true;
-    const origTxt = btn.textContent;
+    const origHtml = btn.innerHTML;
     btn.textContent = "…";
     try {
       const res = await obtenerCotizacionesCompartidas({ forzar: true });
@@ -211,7 +212,7 @@ function enlazarRefrescoDivisa(el, ctx) {
     } finally {
       if (el.isConnected) {
         btn.disabled = false;
-        btn.textContent = origTxt;
+        btn.innerHTML = origHtml;
       }
     }
   });
@@ -355,7 +356,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "kpi_patrimonio",
     titulo: "Patrimonio Total",
     descripcion: "Saldo acumulado actual entre todas tus cuentas.",
-    icono: "🏛️",
+    icono: "",
     categoria: "metricas",
     varianteCard: "kpi",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -382,7 +383,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "kpi_ingresos",
     titulo: "Ingresos del Mes",
     descripcion: "Total de ingresos del período seleccionado y su variación mensual.",
-    icono: "📈",
+    icono: "",
     categoria: "metricas",
     varianteCard: "kpi",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -410,7 +411,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "kpi_egresos",
     titulo: "Egresos del Mes",
     descripcion: "Total de egresos del período seleccionado y comparación mensual.",
-    icono: "📉",
+    icono: "",
     categoria: "metricas",
     varianteCard: "kpi",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -438,7 +439,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "kpi_balance",
     titulo: "Balance Neto",
     descripcion: "Diferencia entre ingresos y egresos reales del período.",
-    icono: "⚖️",
+    icono: "",
     categoria: "metricas",
     varianteCard: "kpi",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -468,7 +469,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "kpi_ahorro",
     titulo: "Tasa de Ahorro",
     descripcion: "Porcentaje retenido sobre tus ingresos y variación en puntos.",
-    icono: "🎯",
+    icono: "",
     categoria: "metricas",
     varianteCard: "kpi",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -516,7 +517,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "grafico_evolucion",
     titulo: "Evolución Mensual",
     descripcion: "Gráfico comparativo de ingresos y egresos de 3 a 24 meses.",
-    icono: "📊",
+    icono: "",
     categoria: "graficos",
     varianteCard: "panel",
     tamanosPermitidos: ["lg", "xl", "full"],
@@ -585,7 +586,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "grafico_categorias",
     titulo: "Por Categoría",
     descripcion: "Distribución porcentual en dona de egresos o ingresos por categoría.",
-    icono: "🍩",
+    icono: "",
     categoria: "graficos",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -661,7 +662,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "patrimonio_tipos",
     titulo: "Liquidez por Tipo de Cuenta",
     descripcion: "Distribución de tu patrimonio entre bancos, billeteras y efectivo.",
-    icono: "🥧",
+    icono: "",
     categoria: "graficos",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -702,7 +703,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "lista_cuentas",
     titulo: "Cuentas y Liquidez",
     descripcion: "Listado de tus cuentas con saldo actual y participación patrimonial.",
-    icono: "🏦",
+    icono: "",
     categoria: "seguimiento",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -746,7 +747,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "presupuestos_mes",
     titulo: "Presupuestos del Mes",
     descripcion: "Seguimiento visual de límites mensuales y categorías excedidas.",
-    icono: "📋",
+    icono: "",
     categoria: "seguimiento",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -804,7 +805,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "ultimos_movimientos",
     titulo: "Últimos Movimientos",
     descripcion: "Las transacciones más recientes del mes seleccionado.",
-    icono: "⇄",
+    icono: "",
     categoria: "seguimiento",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -856,7 +857,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "accesos_rapidos",
     titulo: "Acciones Rápidas",
     descripcion: "Atajos directos para cargar ingresos, egresos, transferencias o cuentas.",
-    icono: "⚡",
+    icono: "",
     categoria: "utilidades",
     varianteCard: "panel",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -875,13 +876,13 @@ export const CATALOGO_WIDGETS = {
             </div>
           </div>
           <div class="quick-actions-grid">
-            <button type="button" class="btn btn-secondary" data-act="EGRESO">- Nuevo Egreso</button>
-            <button type="button" class="btn btn-secondary" data-act="INGRESO">+ Nuevo Ingreso</button>
-            <button type="button" class="btn btn-secondary" data-act="TRANSFERENCIA">⇄ Transferencia</button>
-            <button type="button" class="btn btn-secondary" data-act="CUENTA">🏦 Nueva Cuenta</button>
+            <button type="button" class="btn btn-secondary" data-act="EGRESO">- Egreso</button>
+            <button type="button" class="btn btn-secondary" data-act="INGRESO">+ Ingreso</button>
+            <button type="button" class="btn btn-secondary" data-act="TRANSFERENCIA">Transferir</button>
+            <button type="button" class="btn btn-secondary" data-act="CUENTA">Nueva cuenta</button>
             ${
               iaDisponible
-                ? `<button type="button" class="btn btn-ia" style="grid-column:1 / -1;" data-act="IA">✦ Diagnóstico IA</button>`
+                ? `<button type="button" class="btn btn-secondary" style="grid-column:1 / -1;" data-act="IA">Diagnóstico IA</button>`
                 : ""
             }
           </div>
@@ -903,7 +904,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "dolar_casa",
     titulo: "Cotización Individual (Blue / MEP / Divisa)",
     descripcion: "Tarjeta puntual para seguir Dólar Blue, MEP, Oficial, CCL, Cripto o Euro.",
-    icono: "💵",
+    icono: "",
     categoria: "mercados",
     varianteCard: "panel",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -922,7 +923,7 @@ export const CATALOGO_WIDGETS = {
               <h2 class="card-title">${renderTituloWidgetHtml(widget, CATALOGO_WIDGETS.dolar_casa, "Cotización Divisa")}</h2>
               <div class="divisa-header-actions">
                 ${renderEstadoDivisaBadge(datos)}
-                <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Reintentar conexión">↻</button>
+                <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Reintentar conexión">${ICONS.refresh}</button>
               </div>
             </div>
             <div class="empty-state" style="padding:14px 8px;">
@@ -960,7 +961,7 @@ export const CATALOGO_WIDGETS = {
             </select>
             <div class="divisa-header-actions">
               ${renderEstadoDivisaBadge(datos)}
-              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotización">↻</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotización">${ICONS.refresh}</button>
             </div>
           </div>
           <div class="divisa-rates-row">
@@ -994,7 +995,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "pizarra_dolares",
     titulo: "Pizarra de Dólares",
     descripcion: "Todas las cotizaciones del dólar en Argentina (Blue, Oficial, MEP, CCL, Cripto).",
-    icono: "🏛️",
+    icono: "",
     categoria: "mercados",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -1015,7 +1016,7 @@ export const CATALOGO_WIDGETS = {
             </div>
             <div class="divisa-header-actions">
               ${renderEstadoDivisaBadge(datos)}
-              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotizaciones">↻</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotizaciones">${ICONS.refresh}</button>
             </div>
           </div>
           ${
@@ -1059,7 +1060,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "cotizaciones_monedas",
     titulo: "Otras Monedas (EUR / BRL)",
     descripcion: "Cotización en pesos de Euro, Real Brasileño, Peso Chileno y Uruguayo.",
-    icono: "🌎",
+    icono: "",
     categoria: "mercados",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -1080,7 +1081,7 @@ export const CATALOGO_WIDGETS = {
             </div>
             <div class="divisa-header-actions">
               ${renderEstadoDivisaBadge(datos)}
-              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotizaciones">↻</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotizaciones">${ICONS.refresh}</button>
             </div>
           </div>
           ${
@@ -1118,7 +1119,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "conversor_divisas",
     titulo: "Conversor Cambiario",
     descripcion: "Calculadora rápida entre pesos argentinos y Dólar Blue, MEP, Oficial o Euro.",
-    icono: "🧮",
+    icono: "",
     categoria: "mercados",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -1144,7 +1145,7 @@ export const CATALOGO_WIDGETS = {
               <h2 class="card-title">${renderTituloWidgetHtml(widget, CATALOGO_WIDGETS.conversor_divisas)}</h2>
               <div class="divisa-header-actions">
                 ${renderEstadoDivisaBadge(datos)}
-                <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Reintentar">↻</button>
+                <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Reintentar">${ICONS.refresh}</button>
               </div>
             </div>
             <div class="empty-state">Necesitás al menos una carga de cotizaciones para usar el conversor.</div>
@@ -1160,7 +1161,7 @@ export const CATALOGO_WIDGETS = {
             <h2 class="card-title">${renderTituloWidgetHtml(widget, CATALOGO_WIDGETS.conversor_divisas)}</h2>
             <div class="divisa-header-actions">
               ${renderEstadoDivisaBadge(datos)}
-              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotización">↻</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotización">${ICONS.refresh}</button>
             </div>
           </div>
 
@@ -1267,7 +1268,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "patrimonio_en_divisa",
     titulo: "Patrimonio en Divisa",
     descripcion: "Muestra tu patrimonio total y balance del mes valuados en dólar o euro.",
-    icono: "💎",
+    icono: "",
     categoria: "mercados",
     varianteCard: "panel",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -1286,7 +1287,7 @@ export const CATALOGO_WIDGETS = {
               <h2 class="card-title">${renderTituloWidgetHtml(widget, CATALOGO_WIDGETS.patrimonio_en_divisa)}</h2>
               <div class="divisa-header-actions">
                 ${renderEstadoDivisaBadge(datos)}
-                <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Reintentar">↻</button>
+                <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Reintentar">${ICONS.refresh}</button>
               </div>
             </div>
             <div class="empty-state" style="padding:14px 8px;">
@@ -1314,7 +1315,7 @@ export const CATALOGO_WIDGETS = {
             </select>
             <div class="divisa-header-actions">
               ${renderEstadoDivisaBadge(datos)}
-              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotización">↻</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-refresh-divisas" title="Actualizar cotización">${ICONS.refresh}</button>
             </div>
           </div>
           <div class="card-subtitle">${renderTituloWidgetHtml(widget, CATALOGO_WIDGETS.patrimonio_en_divisa, "Patrimonio equivalente")}</div>
@@ -1348,7 +1349,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "resumen_ahorros",
     titulo: "Mis Ahorros y Metas",
     descripcion: "Muestra tus alcancías, metas, hitos próximos y saldo libre disponible.",
-    icono: "🐷",
+    icono: "",
     categoria: "seguimiento",
     varianteCard: "panel",
     tamanosPermitidos: ["sm", "md", "lg", "xl", "full"],
@@ -1466,7 +1467,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "anotador",
     titulo: "Anotador Rápido",
     descripcion: "Bloc de notas rápidas guardado automáticamente en el servidor.",
-    icono: "📝",
+    icono: "",
     categoria: "utilidades",
     varianteCard: "panel",
     tamanosPermitidos: ["sm", "md", "lg", "xl", "full"],
@@ -1500,7 +1501,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "reloj",
     titulo: "Reloj y Fecha",
     descripcion: "Hora y fecha en vivo con formato 24h/12h y segundos opcionales.",
-    icono: "🕒",
+    icono: "",
     categoria: "utilidades",
     varianteCard: "kpi",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -1578,7 +1579,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "lista_tareas",
     titulo: "Lista de Tareas",
     descripcion: "Checklist interactivo con casillas de verificación para pendientes o compras.",
-    icono: "☑️",
+    icono: "",
     categoria: "seguimiento",
     varianteCard: "panel",
     tamanosPermitidos: ["sm", "md", "lg", "xl", "full"],
@@ -1629,7 +1630,7 @@ export const CATALOGO_WIDGETS = {
                       <input type="checkbox" data-chk-id="${escapeHtml(it.id)}" ${it.hecho ? "checked" : ""}>
                       <span>${escapeHtml(it.texto)}</span>
                     </label>
-                    <button type="button" class="btn btn-ghost btn-sm" data-del-chk="${escapeHtml(it.id)}" title="Quitar">✕</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-del-chk="${escapeHtml(it.id)}" title="Quitar">${ICONS.close}</button>
                   </div>
                 `
                   )
@@ -1697,7 +1698,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "vencimientos",
     titulo: "Vencimientos y Pagos",
     descripcion: "Agenda de pagos fijos mensuales con alerta de vencimiento y check por mes.",
-    icono: "🔔",
+    icono: "",
     categoria: "seguimiento",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -1777,7 +1778,7 @@ export const CATALOGO_WIDGETS = {
                     const pagado = v.meses_pagados.includes(mes);
                     let badge = `<span class="badge badge-neutral">Pendiente</span>`;
                     if (pagado) {
-                      badge = `<span class="badge badge-ingreso">✓ Pagado</span>`;
+                      badge = `<span class="badge badge-ingreso">Pagado</span>`;
                     } else if (esMesActual && hoy.getDate() > v.dia_mes) {
                       badge = `<span class="badge badge-egreso">Vencido</span>`;
                     } else if (esMesActual && v.dia_mes - hoy.getDate() <= 5) {
@@ -1794,7 +1795,7 @@ export const CATALOGO_WIDGETS = {
                         </label>
                         <div class="row-actions" style="align-items:center;">
                           ${badge}
-                          <button type="button" class="btn btn-ghost btn-sm" data-del-venc="${escapeHtml(v.id)}" title="Eliminar">✕</button>
+                          <button type="button" class="btn btn-ghost btn-sm" data-del-venc="${escapeHtml(v.id)}" title="Eliminar">${ICONS.close}</button>
                         </div>
                       </div>
                     `;
@@ -1867,7 +1868,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "ritmo_gasto",
     titulo: "Ritmo de Gasto Diario",
     descripcion: "Promedio diario de gasto en el mes y proyección estimada al cierre del período.",
-    icono: "⏱️",
+    icono: "",
     categoria: "metricas",
     varianteCard: "kpi",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -1926,7 +1927,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "top_gastos",
     titulo: "Top 5 Gastos del Mes",
     descripcion: "Ranking de los 5 egresos individuales más altos del mes seleccionado.",
-    icono: "🔥",
+    icono: "",
     categoria: "seguimiento",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],
@@ -1986,7 +1987,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "calculadora",
     titulo: "Calculadora Rápida",
     descripcion: "Calculadora aritmética integrada en la pizarra con copia rápida del resultado.",
-    icono: "🖩",
+    icono: "",
     categoria: "utilidades",
     varianteCard: "panel",
     tamanosPermitidos: ["sm", "md", "lg", "full"],
@@ -2025,7 +2026,7 @@ export const CATALOGO_WIDGETS = {
         <article class="card">
           <div class="card-header" style="margin-bottom:10px;">
             <h2 class="card-title">${renderTituloWidgetHtml(widget, CATALOGO_WIDGETS.calculadora)}</h2>
-            <button type="button" class="btn btn-ghost btn-sm btn-calc-copy" title="Copiar valor">📋</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-calc-copy" title="Copiar valor">${ICONS.copy}</button>
           </div>
           <div class="calc-display tabular">0</div>
           <div class="calc-grid">
@@ -2104,7 +2105,7 @@ export const CATALOGO_WIDGETS = {
     tipo: "calendario_actividad",
     titulo: "Calendario de Actividad",
     descripcion: "Almanaque mensual que resalta los días con ingresos, gastos y el detalle diario.",
-    icono: "📅",
+    icono: "",
     categoria: "seguimiento",
     varianteCard: "panel",
     tamanosPermitidos: ["md", "lg", "xl", "full"],

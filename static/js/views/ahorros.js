@@ -1,5 +1,6 @@
 // static/js/views/ahorros.js
 import { api } from "/static/js/api.js";
+import { ICONS } from "/static/js/icons.js";
 import {
   escapeHtml,
   formatearFechaHoraLocal,
@@ -8,7 +9,7 @@ import {
   formatearPorcentaje,
 } from "/static/js/format.js";
 
-const ICONOS_AHORRO = ["🐷", "🏦", "🚨", "✈️", "🏠", "🚗", "🎓", "💻", "💎", "🎯", "📈", "🛡️"];
+const ICONOS_AHORRO = ["$", "US$", "€", "◈", "◇", "▪", "↗", "%", "#"];
 let filtroActual = "todos";
 
 export async function renderAhorros(container, ctx) {
@@ -104,7 +105,7 @@ export async function renderAhorros(container, ctx) {
         ? `
       <div class="warning-banner">
         <div>
-          <strong>⚠️ Todo tu saldo actual está en ahorros:</strong>
+          <strong>Todo tu saldo actual está en ahorros:</strong>
           tu patrimonio actual (${escapeHtml(formatearMoneda(resumen.patrimonio_total))}) coincide con tus ahorros reservados.
           Si registrás un egreso sin ingresos previos, el sistema te advertirá antes de descontarlo de tus ahorros.
         </div>
@@ -238,7 +239,7 @@ function renderTarjetaAhorro(a) {
 
   const badgeHtml = tieneMeta
     ? a.completado
-      ? `<span class="badge badge-ingreso">✓ Meta cumplida</span>`
+      ? `<span class="badge badge-ingreso">Meta cumplida</span>`
       : `<span class="badge badge-accent">${escapeHtml(formatearPorcentaje(a.porcentaje_progreso))} de meta</span>`
     : `<span class="badge badge-neutral">Sin meta · ${a.hitos_alcanzados}/${a.hitos_totales} hitos</span>`;
 
@@ -261,13 +262,13 @@ function renderTarjetaAhorro(a) {
     .join("");
 
   return `
-    <article class="card ahorro-card" style="border-top: 3px solid ${escapeHtml(a.color || "#10b981")};">
+    <article class="card ahorro-card" style="border-top: 2px solid ${escapeHtml(a.color || "#22a06b")};">
       <div class="card-header" style="margin-bottom:0;">
         <div class="ahorro-title-row">
           ${
             a.icono
-              ? `<div class="ahorro-badge-icon" style="border-color:${escapeHtml(a.color || "#10b981")}44;">${escapeHtml(a.icono)}</div>`
-              : ""
+              ? `<div class="ahorro-badge-icon" style="border-color:${escapeHtml(a.color || "#22a06b")}55;">${escapeHtml(a.icono)}</div>`
+              : `<span class="ahorro-color-dot" style="background:${escapeHtml(a.color || "#22a06b")};"></span>`
           }
           <div style="min-width:0;">
             <h2 class="card-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.nombre)}</h2>
@@ -275,13 +276,13 @@ function renderTarjetaAhorro(a) {
           </div>
         </div>
         <div class="row-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-edit-ahorro="${a.id}" title="Editar ahorro">✏️</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-del-ahorro="${a.id}" title="Eliminar ahorro">🗑️</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-edit-ahorro="${a.id}" title="Editar ahorro">${ICONS.edit}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-del-ahorro="${a.id}" title="Eliminar ahorro">${ICONS.trash}</button>
         </div>
       </div>
 
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <div class="kpi-value monto" style="color:${escapeHtml(a.color || "#10b981")};">${escapeHtml(formatearMoneda(a.monto_actual))}</div>
+        <div class="kpi-value monto" style="color:${escapeHtml(a.color || "#22a06b")};">${escapeHtml(formatearMoneda(a.monto_actual))}</div>
         ${badgeHtml}
       </div>
 
@@ -289,7 +290,7 @@ function renderTarjetaAhorro(a) {
         tieneMeta || a.proximo_hito_titulo
           ? `
         <div class="progress-track">
-          <div class="progress-fill" style="width:${pct}%;background:${escapeHtml(a.color || "#10b981")};"></div>
+          <div class="progress-fill" style="width:${pct}%;background:${escapeHtml(a.color || "#22a06b")};"></div>
         </div>
       `
           : ""
@@ -305,7 +306,7 @@ function renderTarjetaAhorro(a) {
       <div class="row-actions" style="margin-top:auto;padding-top:6px;flex-wrap:wrap;">
         <button type="button" class="btn btn-primary btn-sm" data-dep-ahorro="${a.id}">+ Depositar</button>
         <button type="button" class="btn btn-secondary btn-sm" data-ret-ahorro="${a.id}" ${Number(a.monto_actual) <= 0 ? "disabled" : ""}>- Retirar</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-hist-ahorro="${a.id}">📜 Historial y Hitos</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-hist-ahorro="${a.id}">Historial y hitos</button>
       </div>
     </article>
   `;
@@ -409,7 +410,7 @@ export function abrirModalMovimientoAhorro(ahorro, tipoInicial, saldoLibre, ctx,
           ctx.closeModal();
           if (resp.hitos_recien_alcanzados && resp.hitos_recien_alcanzados.length > 0) {
             ctx.toast(
-              `🎉 ¡Hito alcanzado: ${resp.hitos_recien_alcanzados.join(", ")}!`,
+              `Hito alcanzado: ${resp.hitos_recien_alcanzados.join(", ")}`,
               "success"
             );
           } else {
@@ -430,7 +431,7 @@ export function abrirModalMovimientoAhorro(ahorro, tipoInicial, saldoLibre, ctx,
 function abrirModalFormAhorro(existente, saldoLibre, ctx, onDone) {
   const esEdicion = Boolean(existente);
   let tieneMeta = esEdicion ? Boolean(existente.tiene_meta) : true;
-  let iconoSel = esEdicion ? existente.icono : "🐷";
+  let iconoSel = esEdicion ? (existente.icono || "") : "";
 
   ctx.openModal({
     title: esEdicion ? `Editar ahorro: ${existente.nombre}` : "Nuevo Ahorro",
@@ -449,8 +450,8 @@ function abrirModalFormAhorro(existente, saldoLibre, ctx, onDone) {
         <div class="form-field full">
           <label>Modalidad del ahorro</label>
           <div class="segmented" style="grid-template-columns:1fr 1fr;" id="ah-modo">
-            <button type="button" data-kind="TRANSFERENCIA" data-meta="1" class="${tieneMeta ? "active" : ""}">🎯 Con meta de monto</button>
-            <button type="button" data-kind="INGRESO" data-meta="0" class="${!tieneMeta ? "active" : ""}">🪜 Sin meta (por hitos)</button>
+            <button type="button" data-kind="TRANSFERENCIA" data-meta="1" class="${tieneMeta ? "active" : ""}">Con meta de monto</button>
+            <button type="button" data-kind="INGRESO" data-meta="0" class="${!tieneMeta ? "active" : ""}">Sin meta (por hitos)</button>
           </div>
         </div>
 
@@ -472,12 +473,12 @@ function abrirModalFormAhorro(existente, saldoLibre, ctx, onDone) {
 
         <div class="form-field">
           <label for="ah-color">Color de tarjeta</label>
-          <input id="ah-color" type="color" class="input" style="height:40px;padding:4px;" value="${escapeHtml(existente?.color || "#10b981")}">
+          <input id="ah-color" type="color" class="input" style="height:40px;padding:4px;" value="${escapeHtml(existente?.color || "#22a06b")}">
         </div>
 
         <div class="form-field">
-          <label for="ah-icono">Icono (vacío = sin icono)</label>
-          <input id="ah-icono" type="text" maxlength="16" class="input" value="${escapeHtml(iconoSel)}" placeholder="Ej. 🐷">
+          <label for="ah-icono">Símbolo (vacío = sin símbolo)</label>
+          <input id="ah-icono" type="text" maxlength="16" class="input" value="${escapeHtml(iconoSel)}" placeholder="Opcional (ej. $)">
         </div>
 
         <div class="form-field full">
@@ -690,8 +691,8 @@ async function abrirModalHistorialYHitos(ahorro, ctx, onDone) {
               </div>
             </div>
             <div class="row-actions">
-              <button type="button" class="btn btn-secondary btn-sm" data-edit-hito="${h.id}" title="Editar hito">✏️</button>
-              <button type="button" class="btn btn-danger btn-sm" data-del-hito="${h.id}" title="Eliminar hito">✕</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-edit-hito="${h.id}" title="Editar hito">${ICONS.edit}</button>
+              <button type="button" class="btn btn-danger btn-sm" data-del-hito="${h.id}" title="Eliminar hito">${ICONS.close}</button>
             </div>
           </div>
         `

@@ -271,8 +271,8 @@ class Ahorro(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
     descripcion: Mapped[str] = mapped_column(String(255), nullable=False, default="")
-    icono: Mapped[str] = mapped_column(String(16), nullable=False, default="🐷")
-    color: Mapped[str] = mapped_column(String(7), nullable=False, default="#10b981")
+    icono: Mapped[str] = mapped_column(String(16), nullable=False, default="")
+    color: Mapped[str] = mapped_column(String(7), nullable=False, default="#22a06b")
     monto_objetivo: Mapped[Decimal | None] = mapped_column(
         Numeric(12, 2), nullable=True, default=None
     )

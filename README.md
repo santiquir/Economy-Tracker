@@ -1,6 +1,6 @@
 # EconomyTracker
 
-![Versión](https://img.shields.io/badge/versión-1.6.0-10b981)
+![Versión](https://img.shields.io/badge/versión-1.7.0-22a06b)
 ![Python](https://img.shields.io/badge/Python-3.13-3b82f6)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688)
 ![SQLite](https://img.shields.io/badge/SQLite-SQLAlchemy_2.0-003b57)
@@ -58,7 +58,7 @@ flowchart TB
         MAN["Manifest PWA + Icono SVG"]
     end
 
-    subgraph Server["Backend FastAPI (v1.6.0)"]
+    subgraph Server["Backend FastAPI (v1.7.0)"]
         API["12 Routers REST + /sistema/escritorio"]
         SVC["Capa de Servicios (reglas atómicas y negocio)"]
         ALM["Alembic (migraciones automáticas)"]
@@ -219,7 +219,7 @@ sequenceDiagram
 
 ### Diagrama de clases y componentes UML 2
 
-![Diagrama de Clases y Componentes UML 2 — EconomyTracker v1.6.0](docs/diagramaUML2.svg)
+![Diagrama de Clases y Componentes UML 2 — EconomyTracker v1.7.0](docs/diagramaUML2.svg)
 
 ---
 

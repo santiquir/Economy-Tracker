@@ -34,7 +34,7 @@ export async function renderPresupuestos(container, ctx) {
         <strong>${escapeHtml(formatearMesLegible(mes))}</strong>
       </div>
       <div class="onboarding-actions">
-        <button type="button" class="btn btn-secondary" id="btn-copiar-mes">⎘ Copiar del mes anterior</button>
+        <button type="button" class="btn btn-secondary" id="btn-copiar-mes">Copiar mes anterior</button>
         <button type="button" class="btn btn-primary" id="btn-nuevo-presupuesto">+ Nuevo Presupuesto</button>
       </div>
     </div>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0f141c">
+  <meta name="theme-color" content="#0c0d10">
   <title>EconomyTracker — Finanzas Personales</title>
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
   <link rel="manifest" href="/static/manifest.json">
@@ -16,44 +16,44 @@
     <!-- Barra Lateral -->
     <aside class="sidebar" aria-label="Navegación principal">
       <div class="brand">
-        <div class="brand-logo" aria-hidden="true">₿</div>
+        <div class="brand-logo" aria-hidden="true">ET</div>
         <div class="brand-text">
           <strong>EconomyTracker</strong>
           <span>Finanzas Personales</span>
         </div>
         <button type="button" id="sidebar-collapse-btn" class="btn btn-ghost btn-icon sidebar-collapse-btn" title="Contraer barra lateral (B)" aria-label="Contraer barra lateral" aria-expanded="true">
-          <span aria-hidden="true">«</span>
+          <span aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span>
         </button>
       </div>
 
       <nav class="nav-list" id="sidebar-nav">
         <a href="#dashboard" class="nav-item active" data-view="dashboard" title="Dashboard">
-          <span class="nav-icon" aria-hidden="true">📊</span>
+          <span class="nav-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
           <span class="nav-label">Dashboard</span>
         </a>
         <a href="#movimientos" class="nav-item" data-view="movimientos" title="Movimientos">
-          <span class="nav-icon" aria-hidden="true">⇄</span>
+          <span class="nav-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m17 3 4 4-4 4"/><path d="M21 7H7"/><path d="m7 21-4-4 4-4"/><path d="M3 17h14"/></svg></span>
           <span class="nav-label">Movimientos</span>
         </a>
         <a href="#cuentas" class="nav-item" data-view="cuentas" title="Cuentas y Categorías">
-          <span class="nav-icon" aria-hidden="true">🏦</span>
+          <span class="nav-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>
           <span class="nav-label">Cuentas y Categorías</span>
         </a>
         <a href="#presupuestos" class="nav-item" data-view="presupuestos" title="Presupuestos">
-          <span class="nav-icon" aria-hidden="true">🎯</span>
+          <span class="nav-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2" fill="var(--bg-sidebar)"/><circle cx="15" cy="12" r="2" fill="var(--bg-sidebar)"/><circle cx="11" cy="17" r="2" fill="var(--bg-sidebar)"/></svg></span>
           <span class="nav-label">Presupuestos</span>
         </a>
         <a href="#ahorros" class="nav-item" data-view="ahorros" title="Ahorros">
-          <span class="nav-icon" aria-hidden="true">🐷</span>
+          <span class="nav-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v6c0 1.44 3.13 2.6 7 2.6s7-1.16 7-2.6V6"/><path d="M5 12v6c0 1.44 3.13 2.6 7 2.6s7-1.16 7-2.6v-6"/></svg></span>
           <span class="nav-label">Ahorros</span>
         </a>
         <a href="#ia" class="nav-item" data-view="ia" title="Asistente IA">
-          <span class="nav-icon" aria-hidden="true">✦</span>
+          <span class="nav-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.1 5.9L20 11l-5.9 2.1L12 19l-2.1-5.9L4 11l5.9-2.1L12 3z"/></svg></span>
           <span class="nav-label">Asistente IA</span>
           <span id="sidebar-ia-dot" class="status-dot status-off" title="IA desactivada"></span>
         </a>
         <a href="#ajustes" class="nav-item nav-item-desktop-settings" data-view="ajustes" title="Ajustes">
-          <span class="nav-icon" aria-hidden="true">⚙️</span>
+          <span class="nav-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
           <span class="nav-label">Ajustes</span>
           <span id="sidebar-update-dot" class="status-dot status-warn hidden" title="Actualización disponible"></span>
         </a>
@@ -64,7 +64,7 @@
           <span class="status-dot status-off" id="health-dot"></span>
           <span id="health-text">Conectando...</span>
         </div>
-        <a href="/docs" target="_blank" rel="noopener" class="docs-link">API Docs ↗</a>
+        <a href="/docs" target="_blank" rel="noopener" class="docs-link">API Docs</a>
       </div>
     </aside>
 
@@ -72,7 +72,7 @@
     <div class="main-area">
       <header class="topbar">
         <div class="topbar-left">
-          <div class="mobile-brand" aria-hidden="true">₿</div>
+          <div class="mobile-brand" aria-hidden="true">ET</div>
           <h1 id="view-title">Dashboard</h1>
         </div>
         <div class="topbar-controls">
@@ -92,15 +92,15 @@
 
           <div class="topbar-icon-group">
             <button type="button" id="privacy-toggle" class="btn btn-ghost btn-icon" title="Modo privacidad (ocultar montos)" aria-label="Modo privacidad">
-              <span id="privacy-icon">👁️</span>
+              <span id="privacy-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg></span>
             </button>
 
             <button type="button" id="theme-toggle" class="btn btn-ghost btn-icon" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
-              <span id="theme-icon">☀️</span>
+              <span id="theme-icon"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span>
             </button>
 
             <button type="button" id="settings-quick-btn" class="btn btn-ghost btn-icon settings-quick-btn" title="Ajustes de apariencia e IA" aria-label="Ajustes">
-              <span>⚙️</span>
+              <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               <span id="topbar-update-dot" class="update-dot hidden" aria-hidden="true"></span>
             </button>
           </div>
@@ -124,7 +124,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h2 id="modal-title">Modal</h2>
-        <button type="button" id="modal-close" class="btn btn-ghost btn-icon" aria-label="Cerrar">✕</button>
+        <button type="button" id="modal-close" class="btn btn-ghost btn-icon" aria-label="Cerrar"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <div id="modal-body" class="modal-body"></div>
     </div>

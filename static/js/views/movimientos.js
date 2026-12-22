@@ -31,7 +31,7 @@ export async function renderMovimientos(container, ctx) {
         <button type="button" class="tab-btn ${pestanaActiva === "transferencias" ? "active" : ""}" data-tab="transferencias">Transferencias</button>
       </div>
       <div class="onboarding-actions">
-        <button type="button" class="btn btn-secondary" id="btn-exportar-csv">⬇ Exportar CSV</button>
+        <button type="button" class="btn btn-secondary" id="btn-exportar-csv">Exportar CSV</button>
         <button type="button" class="btn btn-primary" id="btn-mov-nuevo">+ Nuevo</button>
       </div>
     </div>

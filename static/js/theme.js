@@ -10,41 +10,41 @@ export const FUENTES_UI = {
 
 export const PRESETS_UI = {
   moderno: {
-    nombre: "Fintech Moderno",
-    descripcion: "Equilibrado, tarjetas definidas y sombras suaves",
+    nombre: "Sobrio Profesional",
+    descripcion: "Superficies neutras, bordes finos y jerarquía limpia",
     colores_oscuro: {
-      bg_app: "#0f141c",
-      bg_sidebar: "#121822",
-      bg_surface: "#161d27",
-      bg_elevated: "#1e2736",
-      border: "#2a3649",
-      text_primary: "#e6edf7",
-      text_secondary: "#93a4bc",
-      accent: "#3b82f6",
-      btn_secondary_bg: "#1e2736",
-      btn_secondary_text: "#e6edf7",
-      ingreso: "#10b981",
-      egreso: "#f43f5e",
-      alerta: "#f59e0b",
+      bg_app: "#0c0d10",
+      bg_sidebar: "#101216",
+      bg_surface: "#14171c",
+      bg_elevated: "#1b1f26",
+      border: "#262b35",
+      text_primary: "#ededf0",
+      text_secondary: "#8f96a3",
+      accent: "#4c6ef5",
+      btn_secondary_bg: "#1b1f26",
+      btn_secondary_text: "#ededf0",
+      ingreso: "#22a06b",
+      egreso: "#e5484d",
+      alerta: "#d97706",
     },
     colores_claro: {
-      bg_app: "#e9eef5",
-      bg_sidebar: "#ffffff",
+      bg_app: "#f3f4f6",
+      bg_sidebar: "#fafafa",
       bg_surface: "#ffffff",
-      bg_elevated: "#eef2f7",
-      border: "#b0bfd4",
-      text_primary: "#0f172a",
-      text_secondary: "#475569",
-      accent: "#2563eb",
-      btn_secondary_bg: "#eef2f7",
-      btn_secondary_text: "#0f172a",
-      ingreso: "#059669",
-      egreso: "#e11d48",
-      alerta: "#d97706",
+      bg_elevated: "#f4f5f7",
+      border: "#c7cdd6",
+      text_primary: "#111827",
+      text_secondary: "#525866",
+      accent: "#364fc7",
+      btn_secondary_bg: "#f4f5f7",
+      btn_secondary_text: "#111827",
+      ingreso: "#15803d",
+      egreso: "#dc2626",
+      alerta: "#b45309",
     },
     estilo: {
       sombras: "suave",
-      radio_bordes: 12,
+      radio_bordes: 8,
       fuente: "moderna",
       tamano_fuente: 14,
       tarjetas_opacidad: 100,
@@ -211,11 +211,11 @@ function renderLogoContenedor(el, marca) {
     img.src = logoUrl;
     img.addEventListener("error", () => {
       el.replaceChildren();
-      el.textContent = marca.logo_icono || "₿";
+      el.textContent = marca.logo_icono || "ET";
     });
     el.appendChild(img);
   } else {
-    el.textContent = marca.logo_icono || "₿";
+    el.textContent = marca.logo_icono || "ET";
   }
 }
 
@@ -255,20 +255,20 @@ export function aplicarPreferenciasVisuales(prefs) {
     "--accent-hover",
     mezclarHex(paleta.accent, modo === "light" ? "#000000" : "#ffffff", 0.14)
   );
-  root.style.setProperty("--accent-soft", rgba(paleta.accent, 0.15));
+  root.style.setProperty("--accent-soft", rgba(paleta.accent, 0.12));
   root.style.setProperty("--accent-contrast", contrasteHex(paleta.accent));
 
   root.style.setProperty("--btn-secondary-bg", paleta.btn_secondary_bg);
   root.style.setProperty("--btn-secondary-text", paleta.btn_secondary_text);
 
   root.style.setProperty("--ingreso", paleta.ingreso);
-  root.style.setProperty("--ingreso-soft", rgba(paleta.ingreso, 0.14));
+  root.style.setProperty("--ingreso-soft", rgba(paleta.ingreso, 0.11));
   root.style.setProperty("--ingreso-contrast", contrasteHex(paleta.ingreso));
   root.style.setProperty("--egreso", paleta.egreso);
-  root.style.setProperty("--egreso-soft", rgba(paleta.egreso, 0.14));
+  root.style.setProperty("--egreso-soft", rgba(paleta.egreso, 0.11));
   root.style.setProperty("--egreso-contrast", contrasteHex(paleta.egreso));
   root.style.setProperty("--alerta", paleta.alerta);
-  root.style.setProperty("--alerta-soft", rgba(paleta.alerta, 0.15));
+  root.style.setProperty("--alerta-soft", rgba(paleta.alerta, 0.12));
 
   // Opacidad y cristal
   const cardAlpha = Math.min(1, Math.max(0.55, Number(estilo.tarjetas_opacidad ?? 100) / 100));
@@ -277,7 +277,7 @@ export function aplicarPreferenciasVisuales(prefs) {
   root.style.setProperty("--card-blur", `${Number(estilo.tarjetas_blur ?? 0)}px`);
 
   // Bordes y tipografía
-  const radio = Number(estilo.radio_bordes ?? 12);
+  const radio = Number(estilo.radio_bordes ?? 8);
   root.style.setProperty("--radius", `${radio}px`);
   root.style.setProperty("--radius-sm", `${Math.max(0, Math.round(radio * 0.67))}px`);
   root.style.setProperty("--font-base", FUENTES_UI[estilo.fuente] || FUENTES_UI.moderna);
@@ -304,12 +304,14 @@ export function aplicarPreferenciasVisuales(prefs) {
     root.style.setProperty(
       "--shadow-sm",
       modo === "light"
-        ? "0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.05)"
-        : "0 2px 8px rgba(0, 0, 0, 0.25)"
+        ? "0 1px 2px rgba(15, 23, 42, 0.05)"
+        : "0 1px 2px rgba(0, 0, 0, 0.24)"
     );
     root.style.setProperty(
       "--shadow-lg",
-      modo === "light" ? "0 18px 44px rgba(15, 23, 42, 0.16)" : "0 18px 48px rgba(0, 0, 0, 0.55)"
+      modo === "light"
+        ? "0 12px 32px rgba(15, 23, 42, 0.12)"
+        : "0 12px 32px rgba(0, 0, 0, 0.42)"
     );
   }
 

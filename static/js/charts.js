@@ -2,14 +2,14 @@
 import { escapeHtml, formatearMesLegible, formatearMonedaCorta, formatearPorcentaje } from "/static/js/format.js";
 
 const PALETA_DONA = [
-  "#3b82f6",
-  "#10b981",
-  "#f43f5e",
-  "#f59e0b",
-  "#8b5cf6",
-  "#06b6d4",
-  "#ec4899",
-  "#84cc16",
+  "#4c6ef5",
+  "#22a06b",
+  "#64748b",
+  "#d97706",
+  "#0ca678",
+  "#7048e8",
+  "#e5484d",
+  "#0ea5e9",
 ];
 
 export function colorPorIndice(idx) {

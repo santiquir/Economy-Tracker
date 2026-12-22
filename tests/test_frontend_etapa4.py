@@ -119,12 +119,15 @@ class FrontendEtapa4TestCase(unittest.TestCase):
         self.assertIn('id="sidebar-collapse-btn"', body)
         self.assertIn("/static/js/app.js", body)
         self.assertIn("/static/css/styles.css", body)
+        for emoji_viejo in ("📊", "🐷", "⚙️"):
+            self.assertNotIn(emoji_viejo, body)
 
     def test_02_archivos_estaticos_css_y_js(self) -> None:
         estaticos = [
             ("/static/css/styles.css", "text/css"),
             ("/static/js/app.js", "javascript"),
             ("/static/js/api.js", "javascript"),
+            ("/static/js/icons.js", "javascript"),
             ("/static/js/format.js", "javascript"),
             ("/static/js/charts.js", "javascript"),
             ("/static/js/theme.js", "javascript"),

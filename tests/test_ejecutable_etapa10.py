@@ -125,7 +125,7 @@ class EjecutableEtapa10TestCase(unittest.TestCase):
         if BASE_TMP.exists():
             shutil.rmtree(BASE_TMP)
         BASE_TMP.mkdir(parents=True, exist_ok=True)
-        cls.mock_server, cls.mock_url = _iniciar_mock_github_releases("1.7.0")
+        cls.mock_server, cls.mock_url = _iniciar_mock_github_releases("1.8.0")
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -203,12 +203,12 @@ class EjecutableEtapa10TestCase(unittest.TestCase):
             self.assertTrue((portable_dir / "finanzas.db").is_file())
             self.assertFalse((bundle_dir / "finanzas.db").exists())
 
-            # Actualizaciones en modo ejecutable/no-git detecta nuevo Release 1.7.0
+            # Actualizaciones en modo ejecutable/no-git detecta nuevo Release 1.8.0
             code_upd, upd_raw = _http_get(f"{base_url}/actualizaciones/estado?forzar=true")
             self.assertEqual(code_upd, 200, upd_raw)
             upd = json.loads(upd_raw)
             self.assertFalse(upd["es_repositorio_git"])
-            self.assertEqual(upd["version_remota"], "1.7.0")
+            self.assertEqual(upd["version_remota"], "1.8.0")
             self.assertTrue(upd["actualizacion_disponible"])
             self.assertFalse(upd["puede_actualizar_automaticamente"])
             self.assertTrue((portable_dir / "user_data").is_dir())

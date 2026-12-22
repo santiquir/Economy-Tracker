@@ -47,7 +47,7 @@ export async function renderIA(container, ctx) {
         </span>
         <span class="card-subtitle">${escapeHtml(estado.proveedor)} / ${escapeHtml(estado.modelo)}</span>
       </div>
-      <button type="button" class="btn btn-secondary" id="btn-ir-config-ia">⚙️ Configurar IA</button>
+      <button type="button" class="btn btn-secondary" id="btn-ir-config-ia">Configurar IA</button>
     </div>
 
     <section class="card">
@@ -84,8 +84,8 @@ export async function renderIA(container, ctx) {
 
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <span class="card-subtitle">Se envían únicamente agregados verificados del Dashboard + tu contexto personal.</span>
-          <button type="submit" class="btn btn-ia" id="btn-ia-enviar" ${estado.disponible ? "" : "disabled"}>
-            ✦ Analizar con IA
+          <button type="submit" class="btn btn-primary" id="btn-ia-enviar" ${estado.disponible ? "" : "disabled"}>
+            Analizar con IA
           </button>
         </div>
       </form>
@@ -168,7 +168,7 @@ export async function renderIA(container, ctx) {
       ctx.toast(err.message, "error");
     } finally {
       btnEnviar.disabled = !state.estadoIA?.disponible;
-      btnEnviar.textContent = "✦ Analizar con IA";
+      btnEnviar.textContent = "Analizar con IA";
     }
   };
 
