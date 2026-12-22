@@ -22,3 +22,5 @@ scripts/
 .github/
 Iniciar_EconomyTracker.*
 requirements-build.txt
+preview/
+docs/
