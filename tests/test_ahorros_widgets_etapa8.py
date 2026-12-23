@@ -428,10 +428,10 @@ class AhorrosYWidgetsEtapa8TestCase(unittest.TestCase):
         self.assertIn("Fondo Laptop", prompt_enviado)
         self.assertIn("Reserva Abierta", prompt_enviado)
 
-        # 3. Exportar e importar respaldo v2 con ahorros, hitos y movimientos de ahorro
+        # 3. Exportar e importar respaldo v3 con ahorros, hitos, movimientos de ahorro y cuentas multimoneda
         code, exp = self._request("GET", "/respaldo/exportar")
         self.assertEqual(code, 200, exp)
-        self.assertEqual(exp["metadata"]["version_esquema"], 2)
+        self.assertEqual(exp["metadata"]["version_esquema"], 3)
         self.assertEqual(exp["metadata"]["conteo"]["ahorros"], 2)
         self.assertEqual(len(exp["datos"]["ahorros"]), 2)
         self.assertGreater(len(exp["datos"]["hitos_ahorro"]), 0)

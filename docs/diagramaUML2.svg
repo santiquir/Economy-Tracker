@@ -47,7 +47,7 @@
   <text x="50" y="352" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">ia.py</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">/estado /configuracion /analizar</tspan></text>
   <text x="50" y="372" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">preferencias / respaldo / divisas / actualizaciones</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">UI + GitHub</tspan></text>
   <line x1="40" y1="388" x2="400" y2="388" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="50" y="404" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">main.py (v1.7.0)</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Alembic 0002 + 12 routers + /sistema/escritorio</tspan></text>
+  <text x="50" y="404" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">main.py (v1.8.0)</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Alembic 0003 + 12 routers + /sistema/escritorio</tspan></text>
 </g><g class="class-node" data-id="Services">
   <rect x="450" y="230" width="360" height="170" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
   <rect x="450" y="230" width="360" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
@@ -123,15 +123,18 @@
   <text x="470" y="702" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">cuenta_destino_id [FK, RESTRICT]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
   <line x1="460" y1="718" x2="800" y2="718" stroke="var(--_node-stroke)" stroke-width="0.75" />
 </g><g class="class-node" data-id="Cuenta">
-  <rect x="460" y="840" width="340" height="146" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="460" y="840" width="340" height="206" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
   <rect x="460" y="840" width="340" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
   <text x="630.0" y="855" text-anchor="middle" font-size="10" font-weight="500" font-style="italic" fill="var(--_text-muted)">&lt;&lt;Entity&gt;&gt;</text>
   <text x="630.0" y="874" text-anchor="middle" font-size="13" font-weight="700" fill="var(--_text)">Cuenta</text>
   <text x="470" y="902" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">id [PK]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">int</tspan></text>
   <text x="470" y="922" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">nombre [UNIQUE, max 100]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
   <text x="470" y="942" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">tipo [max 50]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
-  <text x="470" y="962" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">saldo_actual [12,2 &gt;= 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal</tspan></text>
-  <line x1="460" y1="978" x2="800" y2="978" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="470" y="962" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">moneda [ARS|USD|EUR|BRL|CLP|UYU]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str</tspan></text>
+  <text x="470" y="982" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">referencia_cotizacion [nullable]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">str | None</tspan></text>
+  <text x="470" y="1002" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">incluir_en_patrimonio [default True]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">bool</tspan></text>
+  <text x="470" y="1022" class="mono" font-size="11"><tspan fill="var(--_text-faint)">+ </tspan><tspan fill="var(--_text-sec)">saldo_actual [12,2 &gt;= 0]</tspan><tspan fill="var(--_text-faint)">: </tspan><tspan fill="var(--_text-muted)">Decimal</tspan></text>
+  <line x1="460" y1="1038" x2="800" y2="1038" stroke="var(--_node-stroke)" stroke-width="0.75" />
 </g><g class="class-node" data-id="Categoria">
   <rect x="960" y="860" width="320" height="106" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
   <rect x="960" y="860" width="320" height="46" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />

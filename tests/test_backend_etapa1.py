@@ -185,9 +185,16 @@ class BackendEtapa1TestCase(unittest.TestCase):
         self.assertEqual(code, 422)
 
         code, _ = self._request(
-            "PATCH", f"/cuentas/{c2['id']}", {"nombre": "X", "saldo_actual": "999.00"}
+            "PATCH", f"/cuentas/{c2['id']}", {"nombre": "X", "campo_invalido": "999.00"}
         )
         self.assertEqual(code, 422)
+
+        # Ajuste rápido de saldo actual permitido en Etapa 12
+        code, upd_saldo = self._request(
+            "PATCH", f"/cuentas/{c2['id']}", {"saldo_actual": "999.00"}
+        )
+        self.assertEqual(code, 200, upd_saldo)
+        self.assertEqual(Decimal(str(upd_saldo["saldo_actual"])), Decimal("999.00"))
 
         # Eliminar cuenta sin movimientos -> 204
         code, _ = self._request("DELETE", f"/cuentas/{c2['id']}")

@@ -21,7 +21,8 @@ def crear_transaccion(
     db: Session, transaccion_in: schemas.TransaccionCreate
 ) -> models.Transaccion:
     iniciar_transaccion_escritura(db)
-    if not db.get(models.Cuenta, transaccion_in.cuenta_id):
+    cuenta = db.get(models.Cuenta, transaccion_in.cuenta_id)
+    if not cuenta:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"La cuenta con ID {transaccion_in.cuenta_id} no existe.",
@@ -36,13 +37,14 @@ def crear_transaccion(
     delta = _signo_monto(transaccion_in.tipo, transaccion_in.monto)
     aplicar_deltas_saldos(db, {transaccion_in.cuenta_id: delta})
 
-    ahorros_service.verificar_o_absorber_deficit_ahorros(
-        db,
-        confirmar_uso_ahorros=transaccion_in.confirmar_uso_ahorros,
-        motivo_operacion=transaccion_in.motivo,
-        ahorro_origen_id=transaccion_in.ahorro_origen_id,
-        fecha_operacion=transaccion_in.fecha,
-    )
+    if cuenta.incluir_en_patrimonio:
+        ahorros_service.verificar_o_absorber_deficit_ahorros(
+            db,
+            confirmar_uso_ahorros=transaccion_in.confirmar_uso_ahorros,
+            motivo_operacion=transaccion_in.motivo,
+            ahorro_origen_id=transaccion_in.ahorro_origen_id,
+            fecha_operacion=transaccion_in.fecha,
+        )
 
     datos_transaccion = transaccion_in.model_dump(
         exclude_none=True,
@@ -132,9 +134,13 @@ def actualizar_transaccion(
             detail=f"La categoría con ID {nuevo_categoria_id} no existe.",
         )
 
-    if nuevo_cuenta_id != tx.cuenta_id and not db.get(
-        models.Cuenta, nuevo_cuenta_id
-    ):
+    cuenta_anterior = db.get(models.Cuenta, tx.cuenta_id)
+    cuenta_nueva = (
+        cuenta_anterior
+        if nuevo_cuenta_id == tx.cuenta_id
+        else db.get(models.Cuenta, nuevo_cuenta_id)
+    )
+    if not cuenta_nueva:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"La cuenta con ID {nuevo_cuenta_id} no existe.",
@@ -146,15 +152,20 @@ def actualizar_transaccion(
 
     aplicar_deltas_saldos(db, deltas)
 
-    motivo_op = datos.get("motivo", tx.motivo)
-    fecha_op = datos.get("fecha", tx.fecha)
-    ahorros_service.verificar_o_absorber_deficit_ahorros(
-        db,
-        confirmar_uso_ahorros=confirmar_uso,
-        motivo_operacion=f"Edición de movimiento ({motivo_op})",
-        ahorro_origen_id=ahorro_origen_id,
-        fecha_operacion=fecha_op,
+    afecta_patrimonio = bool(
+        (cuenta_anterior and cuenta_anterior.incluir_en_patrimonio)
+        or cuenta_nueva.incluir_en_patrimonio
     )
+    if afecta_patrimonio:
+        motivo_op = datos.get("motivo", tx.motivo)
+        fecha_op = datos.get("fecha", tx.fecha)
+        ahorros_service.verificar_o_absorber_deficit_ahorros(
+            db,
+            confirmar_uso_ahorros=confirmar_uso,
+            motivo_operacion=f"Edición de movimiento ({motivo_op})",
+            ahorro_origen_id=ahorro_origen_id,
+            fecha_operacion=fecha_op,
+        )
 
     for campo, valor in datos.items():
         setattr(tx, campo, valor)
@@ -176,15 +187,17 @@ def eliminar_transaccion(
 ) -> None:
     iniciar_transaccion_escritura(db)
     tx = obtener_transaccion(db, transaccion_id)
+    cuenta = db.get(models.Cuenta, tx.cuenta_id)
     delta_reversion = -_signo_monto(tx.tipo, tx.monto)
 
     aplicar_deltas_saldos(db, {tx.cuenta_id: delta_reversion})
-    ahorros_service.verificar_o_absorber_deficit_ahorros(
-        db,
-        confirmar_uso_ahorros=confirmar_uso_ahorros,
-        motivo_operacion=f"Eliminación de movimiento ({tx.motivo})",
-        ahorro_origen_id=ahorro_origen_id,
-    )
+    if cuenta and cuenta.incluir_en_patrimonio:
+        ahorros_service.verificar_o_absorber_deficit_ahorros(
+            db,
+            confirmar_uso_ahorros=confirmar_uso_ahorros,
+            motivo_operacion=f"Eliminación de movimiento ({tx.motivo})",
+            ahorro_origen_id=ahorro_origen_id,
+        )
     db.delete(tx)
 
     try:

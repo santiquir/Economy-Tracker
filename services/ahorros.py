@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
+from services import divisas as divisas_service
 from services.fechas import mes_actual_utc, rango_mes_utc
 from services.saldos import MAX_SALDO, iniciar_transaccion_escritura
 
@@ -25,10 +26,30 @@ def _a_moneda(valor: Decimal | int | float | None) -> Decimal:
 def obtener_totales_patrimonio_y_ahorro(
     db: Session,
 ) -> tuple[Decimal, Decimal, Decimal]:
-    """Devuelve (patrimonio_total, total_ahorrado, saldo_libre_disponible)."""
-    patrimonio = _a_moneda(
-        db.scalar(select(func.coalesce(func.sum(models.Cuenta.saldo_actual), 0)))
+    """Devuelve (patrimonio_total, total_ahorrado, saldo_libre_disponible) en ARS."""
+    cuentas_incluidas = list(
+        db.scalars(
+            select(models.Cuenta).where(models.Cuenta.incluir_en_patrimonio.is_(True))
+        ).all()
     )
+    if not cuentas_incluidas:
+        patrimonio = CERO
+    elif all((c.moneda or "ARS").upper() == "ARS" for c in cuentas_incluidas):
+        patrimonio = sum(
+            (_a_moneda(c.saldo_actual) for c in cuentas_incluidas),
+            start=CERO,
+        ).quantize(CENTAVO)
+    else:
+        valuaciones = divisas_service.valuar_coleccion_cuentas(cuentas_incluidas)
+        patrimonio = sum(
+            (
+                valuaciones[c.id][1]
+                for c in cuentas_incluidas
+                if valuaciones.get(c.id, (None, None, "sin_datos"))[1] is not None
+            ),
+            start=CERO,
+        ).quantize(CENTAVO)
+
     total_ahorrado = _a_moneda(
         db.scalar(select(func.coalesce(func.sum(models.Ahorro.monto_actual), 0)))
     )

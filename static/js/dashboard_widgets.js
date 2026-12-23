@@ -4,11 +4,13 @@ import { colorPorIndice, renderGraficoDona, renderGraficoEvolucion } from "/stat
 import { ICONS } from "/static/js/icons.js";
 import {
   escapeHtml,
+  etiquetaReferenciaCotizacion,
   formatearFechaHoraLocal,
   formatearMesLegible,
   formatearMoneda,
   formatearMonedaCodigo,
   formatearMonedaCorta,
+  formatearMontoCuenta,
   formatearPorcentaje,
 } from "/static/js/format.js";
 import { abrirModalMovimientoAhorro } from "/static/js/views/ahorros.js";
@@ -366,14 +368,20 @@ export const CATALOGO_WIDGETS = {
     cargarDatos: null,
     render: (el, { dash, widget }) => {
       const pat = dash.patrimonio;
+      const exc = Number(pat.cantidad_cuentas_excluidas || 0);
+      const inc = Number(pat.cantidad_cuentas_incluidas || pat.cantidad_cuentas || 0);
+      const metaTexto =
+        exc > 0
+          ? `${inc} incluidas · ${exc} ${exc === 1 ? "excluida" : "excluidas"} del total`
+          : "Saldo acumulado actual";
       el.innerHTML = `
         <article class="kpi-card">
           <div class="kpi-label">
             <span>${renderTituloWidgetHtml(widget, CATALOGO_WIDGETS.kpi_patrimonio)}</span>
-            <span class="badge badge-accent">${pat.cantidad_cuentas} cuentas</span>
+            <span class="badge badge-accent">${inc} cuentas</span>
           </div>
           <div class="kpi-value monto">${escapeHtml(formatearMoneda(pat.patrimonio_total))}</div>
-          <div class="kpi-meta">Saldo acumulado actual</div>
+          <div class="kpi-meta">${escapeHtml(metaTexto)}</div>
         </article>
       `;
     },
@@ -713,33 +721,87 @@ export const CATALOGO_WIDGETS = {
     cargarDatos: null,
     render: (el, { dash, widget }) => {
       const pat = dash.patrimonio;
-      el.innerHTML = `
-        <article class="card">
-          <div class="card-header">
-            <h2 class="card-title">${renderTituloWidgetHtml(widget, CATALOGO_WIDGETS.lista_cuentas)}</h2>
-            <a href="#cuentas" class="btn btn-ghost btn-sm">Gestionar →</a>
-          </div>
-          <div class="stack-list">
-            ${
-              pat.cuentas.length === 0
-                ? `<div class="empty-state">Aún no tenés cuentas creadas.</div>`
-                : pat.cuentas
-                    .map(
-                      (c) => `
-                    <div class="list-item">
-                      <div>
-                        <strong>${escapeHtml(c.nombre)}</strong>
-                        <div class="card-subtitle">${escapeHtml(c.tipo)} · ${escapeHtml(formatearPorcentaje(c.porcentaje_total))}</div>
-                      </div>
-                      <strong class="monto">${escapeHtml(formatearMoneda(c.saldo_actual))}</strong>
-                    </div>
-                  `
-                    )
-                    .join("")
+      const vistasArs = new Set();
+
+      const pintar = () => {
+        el.innerHTML = `
+          <article class="card">
+            <div class="card-header">
+              <h2 class="card-title">${renderTituloWidgetHtml(widget, CATALOGO_WIDGETS.lista_cuentas)}</h2>
+              <a href="#cuentas" class="btn btn-ghost btn-sm">Gestionar →</a>
+            </div>
+            <div class="stack-list">
+              ${
+                pat.cuentas.length === 0
+                  ? `<div class="empty-state">Aún no tenés cuentas creadas.</div>`
+                  : pat.cuentas
+                      .map((c) => {
+                        const moneda = (c.moneda || "ARS").toUpperCase();
+                        const esExtranjera = moneda !== "ARS";
+                        const excluida = c.incluir_en_patrimonio === false;
+                        const verArs = esExtranjera && vistasArs.has(c.id);
+                        const tieneEq =
+                          c.saldo_equivalente_ars !== null && c.saldo_equivalente_ars !== undefined;
+                        const saldoTxt =
+                          verArs && tieneEq
+                            ? `≈ ${formatearMontoCuenta(c.saldo_equivalente_ars, "ARS")}`
+                            : formatearMontoCuenta(c.saldo_actual, moneda);
+                        const refTxt = esExtranjera
+                          ? ` · ${etiquetaReferenciaCotizacion(moneda, c.referencia_cotizacion)}`
+                          : "";
+                        const subTxt = excluida
+                          ? `${c.tipo}${refTxt}`
+                          : `${c.tipo}${refTxt} · ${formatearPorcentaje(c.porcentaje_total)}`;
+                        const detalleFx =
+                          verArs && !tieneEq
+                            ? `<div class="card-subtitle">Sin cotización ARS guardada</div>`
+                            : verArs && tieneEq
+                            ? `<div class="card-subtitle">Original: ${escapeHtml(formatearMontoCuenta(c.saldo_actual, moneda))}</div>`
+                            : "";
+                        return `
+                          <div class="list-item ${excluida ? "is-excluded" : ""}">
+                            <div style="min-width:0;">
+                              <div class="account-name-row">
+                                <strong>${escapeHtml(c.nombre)}</strong>
+                                ${excluida ? `<span class="account-excluded-badge">Excluida</span>` : ""}
+                              </div>
+                              <div class="card-subtitle">${escapeHtml(subTxt)}</div>
+                              ${detalleFx}
+                            </div>
+                            <div class="widget-account-right">
+                              <strong class="monto">${escapeHtml(saldoTxt)}</strong>
+                              ${
+                                esExtranjera
+                                  ? `<button type="button" class="btn btn-ghost btn-sm btn-ars-toggle ${verArs ? "is-active" : ""}" data-w-ars="${c.id}" title="Ver equivalente en ARS">
+                                      ${ICONS.exchange}
+                                      <span>${verArs ? escapeHtml(moneda) : "ARS"}</span>
+                                    </button>`
+                                  : ""
+                              }
+                            </div>
+                          </div>
+                        `;
+                      })
+                      .join("")
+              }
+            </div>
+          </article>
+        `;
+
+        el.querySelectorAll("[data-w-ars]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = Number(btn.dataset.wArs);
+            if (vistasArs.has(id)) {
+              vistasArs.delete(id);
+            } else {
+              vistasArs.add(id);
             }
-          </div>
-        </article>
-      `;
+            pintar();
+          });
+        });
+      };
+
+      pintar();
     },
   },
 
@@ -814,6 +876,7 @@ export const CATALOGO_WIDGETS = {
     configDefecto: {},
     cargarDatos: null,
     render: (el, { dash, widget, ctx }) => {
+      const cuentasObjMap = new Map(ctx.state.cuentas.map((c) => [c.id, c]));
       const cuentasMap = new Map(ctx.state.cuentas.map((c) => [c.id, c.nombre]));
       const categoriasMap = new Map(ctx.state.categorias.map((c) => [c.id, c.nombre]));
       const txs = dash.ultimas_transacciones || [];
@@ -834,6 +897,7 @@ export const CATALOGO_WIDGETS = {
                       const signo = esIng ? "+" : "-";
                       const cls = esIng ? "text-ingreso" : "text-egreso";
                       const ctaNom = cuentasMap.get(tx.cuenta_id) || `#${tx.cuenta_id}`;
+                      const ctaMoneda = cuentasObjMap.get(tx.cuenta_id)?.moneda || "ARS";
                       const catNom = categoriasMap.get(tx.categoria_id) || `#${tx.categoria_id}`;
                       return `
                         <div class="list-item">
@@ -841,7 +905,7 @@ export const CATALOGO_WIDGETS = {
                             <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(tx.motivo)}</strong>
                             <div class="card-subtitle">${escapeHtml(ctaNom)} · ${escapeHtml(catNom)} · ${escapeHtml(formatearFechaHoraLocal(tx.fecha))}</div>
                           </div>
-                          <strong class="monto ${cls}" style="flex-shrink:0;">${signo}${escapeHtml(formatearMoneda(tx.monto))}</strong>
+                          <strong class="monto ${cls}" style="flex-shrink:0;">${signo}${escapeHtml(formatearMontoCuenta(tx.monto, ctaMoneda))}</strong>
                         </div>
                       `;
                     })

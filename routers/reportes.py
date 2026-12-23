@@ -15,8 +15,11 @@ router = APIRouter(prefix="/reportes", tags=["Reportes"])
     "/patrimonio",
     response_model=schemas.PatrimonioResponse,
 )
-def obtener_patrimonio(db: Session = Depends(get_db)):
-    return reportes_service.obtener_patrimonio(db)
+def obtener_patrimonio(
+    forzar_cotizacion: bool = Query(default=False),
+    db: Session = Depends(get_db),
+):
+    return reportes_service.obtener_patrimonio(db, forzar_cotizacion=forzar_cotizacion)
 
 
 @router.get(

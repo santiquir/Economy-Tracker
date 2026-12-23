@@ -1,9 +1,13 @@
 // static/js/app.js
 import { api } from "/static/js/api.js";
 import {
+  MONEDAS_CUENTA,
+  REFERENCIAS_COTIZACION_USD,
   ahoraParaInputLocal,
   escapeHtml,
+  etiquetaReferenciaCotizacion,
   formatearMoneda,
+  formatearMontoCuenta,
   getMoneda,
   getPrivacidad,
   inputLocalAIsoUtc,
@@ -370,47 +374,169 @@ function irAAjustes(tab = "apariencia") {
   navigate("ajustes");
 }
 
-function abrirModalNuevaCuenta() {
+function abrirModalCuenta(cuentaEditar = null) {
+  const esEdicion = Boolean(cuentaEditar);
+  const monedaInicial = (cuentaEditar?.moneda || "ARS").toUpperCase();
+  const refInicial = cuentaEditar?.referencia_cotizacion || (monedaInicial === "USD" ? "blue" : "oficial");
+  const incluirInicial = cuentaEditar ? cuentaEditar.incluir_en_patrimonio !== false : true;
+  const saldoInicial = cuentaEditar?.saldo_actual ?? "0.00";
+
+  const optsMonedas = MONEDAS_CUENTA.map(
+    (m) =>
+      `<option value="${m.codigo}" ${m.codigo === monedaInicial ? "selected" : ""}>${escapeHtml(m.etiqueta)}</option>`
+  ).join("");
+  const optsRefsUsd = REFERENCIAS_COTIZACION_USD.map(
+    (r) =>
+      `<option value="${r.codigo}" ${r.codigo === refInicial ? "selected" : ""}>${escapeHtml(r.etiqueta)}</option>`
+  ).join("");
+
   openModal({
-    title: "Nueva Cuenta",
+    title: esEdicion ? `Editar Cuenta: ${cuentaEditar.nombre}` : "Nueva Cuenta",
     html: `
-      <form id="form-nueva-cta" class="form-grid">
+      <form id="form-cta-modal" class="form-grid">
         <div class="form-field full">
           <label for="nc-nombre">Nombre</label>
-          <input id="nc-nombre" type="text" maxlength="100" class="input" placeholder="Ej. Mercado Pago" required>
+          <input id="nc-nombre" type="text" maxlength="100" class="input" placeholder="Ej. Mercado Pago, Steam, Caja USD" value="${escapeHtml(cuentaEditar?.nombre || "")}" required>
         </div>
         <div class="form-field">
           <label for="nc-tipo">Tipo</label>
-          <input id="nc-tipo" type="text" maxlength="50" list="nc-tipos-list" class="input" placeholder="Billetera Virtual" required>
+          <input id="nc-tipo" type="text" maxlength="50" list="nc-tipos-list" class="input" placeholder="Billetera Virtual" value="${escapeHtml(cuentaEditar?.tipo || "")}" required>
           <datalist id="nc-tipos-list">
             <option value="Banco">
             <option value="Billetera Virtual">
             <option value="Efectivo">
             <option value="Inversión">
+            <option value="Plataforma / Juegos">
           </datalist>
         </div>
         <div class="form-field">
-          <label for="nc-saldo">Saldo inicial</label>
-          <input id="nc-saldo" type="number" step="0.01" min="0" class="input" value="0.00" required>
+          <label for="nc-moneda">Moneda</label>
+          <select id="nc-moneda" class="input">${optsMonedas}</select>
+        </div>
+        <div class="form-field">
+          <label for="nc-saldo" id="nc-saldo-label">${esEdicion ? "Saldo actual" : "Saldo inicial"} (${escapeHtml(monedaInicial)})</label>
+          <input id="nc-saldo" type="number" step="0.01" min="0" class="input" value="${escapeHtml(saldoInicial)}" required>
+        </div>
+        <div class="form-field" id="nc-ref-wrap">
+          <label for="nc-ref">Cotización de referencia a ARS</label>
+          <select id="nc-ref" class="input">${optsRefsUsd}</select>
+          <div id="nc-ref-fija" class="fx-preview-hint hidden">Usa cotización oficial de DolarApi.</div>
+        </div>
+        <div class="form-field full hidden" id="nc-fx-preview"></div>
+        <div class="form-field full">
+          <label class="switch-field-card" for="nc-incluir">
+            <input id="nc-incluir" type="checkbox" ${incluirInicial ? "checked" : ""}>
+            <span>
+              <strong>Incluir en patrimonio y saldo total</strong>
+              <span class="card-subtitle" style="display:block;margin-top:2px;">
+                Desactivalo para saldos de uso exclusivo (ej. Steam, gift cards o puntos) para no sumarlos a tu dinero disponible, ahorros ni reportes mensuales.
+              </span>
+            </span>
+          </label>
         </div>
         <div class="form-field full form-actions">
           <button type="button" class="btn btn-secondary" id="btn-cancel-nc">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Crear cuenta</button>
+          <button type="submit" class="btn btn-primary">${esEdicion ? "Guardar cambios" : "Crear cuenta"}</button>
         </div>
       </form>
     `,
     onMount: (bodyEl) => {
+      const selMoneda = bodyEl.querySelector("#nc-moneda");
+      const selRef = bodyEl.querySelector("#nc-ref");
+      const refWrap = bodyEl.querySelector("#nc-ref-wrap");
+      const refFija = bodyEl.querySelector("#nc-ref-fija");
+      const inpSaldo = bodyEl.querySelector("#nc-saldo");
+      const lblSaldo = bodyEl.querySelector("#nc-saldo-label");
+      const previewEl = bodyEl.querySelector("#nc-fx-preview");
+      let cacheCotizaciones = null;
+
+      const actualizarPreview = async () => {
+        const moneda = selMoneda.value;
+        lblSaldo.textContent = `${esEdicion ? "Saldo actual" : "Saldo inicial"} (${moneda})`;
+        const esArs = moneda === "ARS";
+        const esUsd = moneda === "USD";
+        refWrap.classList.toggle("hidden", esArs);
+        selRef.classList.toggle("hidden", !esUsd);
+        refFija.classList.toggle("hidden", esUsd || esArs);
+
+        if (esArs) {
+          previewEl.classList.add("hidden");
+          previewEl.innerHTML = "";
+          return;
+        }
+
+        previewEl.classList.remove("hidden");
+        if (!cacheCotizaciones) {
+          previewEl.innerHTML = `<span class="fx-preview-hint">Consultando referencia ARS…</span>`;
+          try {
+            cacheCotizaciones = await api.cotizacionesDivisas();
+          } catch {
+            cacheCotizaciones = { disponible: false, dolares: [], monedas: [] };
+          }
+        }
+        if (!previewEl.isConnected) return;
+
+        let tasa = null;
+        let etiq = etiquetaReferenciaCotizacion(moneda, esUsd ? selRef.value : "oficial");
+        if (cacheCotizaciones?.disponible) {
+          if (esUsd) {
+            const ref = selRef.value || "blue";
+            const item =
+              cacheCotizaciones.dolares?.find((d) => d.casa === ref || d.codigo === ref) ||
+              cacheCotizaciones.dolares?.find((d) => d.casa === "blue") ||
+              cacheCotizaciones.dolares?.find((d) => d.casa === "oficial");
+            tasa = item ? (item.venta ?? item.compra) : null;
+          } else {
+            const item = cacheCotizaciones.monedas?.find((m) => String(m.moneda).toUpperCase() === moneda);
+            tasa = item ? (item.venta ?? item.compra) : null;
+          }
+        }
+
+        if (tasa !== null && Number(tasa) > 0) {
+          const saldoNum = Number(inpSaldo.value || 0);
+          const equiv = Number.isFinite(saldoNum) ? saldoNum * Number(tasa) : 0;
+          const offlineTag = cacheCotizaciones.origen === "cache_offline" ? " · caché offline" : "";
+          previewEl.innerHTML = `
+            <span class="fx-preview-hint">
+              Referencia actual: <strong>1 ${escapeHtml(moneda)} = ${escapeHtml(formatearMontoCuenta(tasa, "ARS"))}</strong> (${escapeHtml(etiq)}${offlineTag})
+              · Equivalente: <strong>≈ ${escapeHtml(formatearMontoCuenta(equiv, "ARS"))}</strong>
+            </span>
+          `;
+        } else {
+          previewEl.innerHTML = `
+            <span class="fx-preview-hint">
+              Sin cotización ARS disponible ahora (podés guardar la cuenta igual y convertirla cuando haya conexión).
+            </span>
+          `;
+        }
+      };
+
+      selMoneda.addEventListener("change", actualizarPreview);
+      selRef.addEventListener("change", actualizarPreview);
+      inpSaldo.addEventListener("input", actualizarPreview);
+      actualizarPreview();
+
       bodyEl.querySelector("#btn-cancel-nc").addEventListener("click", closeModal);
-      bodyEl.querySelector("#form-nueva-cta").addEventListener("submit", async (e) => {
+      bodyEl.querySelector("#form-cta-modal").addEventListener("submit", async (e) => {
         e.preventDefault();
+        const moneda = selMoneda.value;
+        const payload = {
+          nombre: bodyEl.querySelector("#nc-nombre").value.trim(),
+          tipo: bodyEl.querySelector("#nc-tipo").value.trim(),
+          moneda,
+          referencia_cotizacion: moneda === "USD" ? selRef.value : moneda === "ARS" ? null : "oficial",
+          incluir_en_patrimonio: bodyEl.querySelector("#nc-incluir").checked,
+          saldo_actual: inpSaldo.value || "0.00",
+        };
         try {
-          await api.crearCuenta({
-            nombre: bodyEl.querySelector("#nc-nombre").value.trim(),
-            tipo: bodyEl.querySelector("#nc-tipo").value.trim(),
-            saldo_actual: bodyEl.querySelector("#nc-saldo").value || "0.00",
-          });
+          if (esEdicion) {
+            await api.actualizarCuenta(cuentaEditar.id, payload);
+            toast("Cuenta actualizada correctamente.", "success");
+          } else {
+            await api.crearCuenta(payload);
+            toast("Cuenta creada correctamente.", "success");
+          }
           closeModal();
-          toast("Cuenta creada correctamente.", "success");
           await refreshAll();
         } catch (err) {
           toast(err.message, "error");
@@ -418,6 +544,14 @@ function abrirModalNuevaCuenta() {
       });
     },
   });
+}
+
+function abrirModalNuevaCuenta() {
+  abrirModalCuenta(null);
+}
+
+function abrirModalEditarCuenta(cuenta) {
+  abrirModalCuenta(cuenta);
 }
 
 async function cargarCategoriasSugeridas() {
@@ -452,10 +586,10 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
   const catDefId = state.preferencias?.utilidades?.categoria_predeterminada_id;
 
   const opcCuentas = state.cuentas
-    .map(
-      (c) =>
-        `<option value="${c.id}" ${c.id === ctaDefId ? "selected" : ""}>${escapeHtml(c.nombre)} (${escapeHtml(formatearMoneda(c.saldo_actual))})</option>`
-    )
+    .map((c) => {
+      const tagExc = c.incluir_en_patrimonio === false ? " · Excluida" : "";
+      return `<option value="${c.id}" ${c.id === ctaDefId ? "selected" : ""}>${escapeHtml(c.nombre)} (${escapeHtml(formatearMontoCuenta(c.saldo_actual, c.moneda || "ARS"))}${tagExc})</option>`;
+    })
     .join("");
   const opcCats = state.categorias
     .map(
@@ -476,7 +610,7 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
 
         <form id="form-nm" class="form-grid">
           <div class="form-field">
-            <label for="nm-monto">Monto</label>
+            <label for="nm-monto" id="nm-monto-label">Monto</label>
             <input id="nm-monto" type="number" step="0.01" min="0.01" class="input" placeholder="1500.00" required>
           </div>
           <div class="form-field">
@@ -522,21 +656,62 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
     onMount: (bodyEl) => {
       const txFields = bodyEl.querySelector("#nm-tx-fields");
       const trFields = bodyEl.querySelector("#nm-tr-fields");
+      const selCuenta = bodyEl.querySelector("#nm-cuenta");
       const selOrigen = bodyEl.querySelector("#nm-origen");
       const selDestino = bodyEl.querySelector("#nm-destino");
       const inpMonto = bodyEl.querySelector("#nm-monto");
+      const lblMonto = bodyEl.querySelector("#nm-monto-label");
       const alertAhorroEl = bodyEl.querySelector("#nm-ahorro-alert");
       if (state.cuentas.length > 1 && selDestino && selOrigen) {
         const idxDistinto = state.cuentas.findIndex((c) => c.id !== Number(selOrigen.value));
         selDestino.selectedIndex = idxDistinto >= 0 ? idxDistinto : 1;
       }
 
+      const obtenerCuentaPorId = (id) => state.cuentas.find((c) => c.id === Number(id)) || null;
+
       const actualizarAlertaAhorros = () => {
         if (!alertAhorroEl) return;
+        if (tipoActual === "TRANSFERENCIA") {
+          const orig = obtenerCuentaPorId(selOrigen?.value);
+          const dest = obtenerCuentaPorId(selDestino?.value);
+          if (orig && dest && (orig.moneda || "ARS") !== (dest.moneda || "ARS")) {
+            alertAhorroEl.classList.remove("hidden");
+            alertAhorroEl.innerHTML = `
+              <div class="warning-banner">
+                <div>
+                  <strong>Monedas distintas (${escapeHtml(orig.moneda)} → ${escapeHtml(dest.moneda)}):</strong>
+                  las transferencias directas requieren cuentas en la misma moneda.
+                </div>
+              </div>
+            `;
+            return;
+          }
+          alertAhorroEl.classList.add("hidden");
+          alertAhorroEl.innerHTML = "";
+          return;
+        }
+
+        const ctaSel = obtenerCuentaPorId(selCuenta?.value);
+        if (ctaSel && ctaSel.incluir_en_patrimonio === false) {
+          alertAhorroEl.classList.add("hidden");
+          alertAhorroEl.innerHTML = "";
+          return;
+        }
+
         const resAh = state.resumenAhorros;
         const totalAh = Number(resAh?.total_ahorrado || 0);
         const libre = Number(resAh?.saldo_libre_disponible || 0);
-        const montoNum = Number(inpMonto?.value || 0);
+        const montoRaw = Number(inpMonto?.value || 0);
+        let montoEnArs = montoRaw;
+        if (ctaSel && (ctaSel.moneda || "ARS") !== "ARS") {
+          const tasa = Number(ctaSel.tasa_ars || 0);
+          if (!(tasa > 0)) {
+            alertAhorroEl.classList.add("hidden");
+            alertAhorroEl.innerHTML = "";
+            return;
+          }
+          montoEnArs = montoRaw * tasa;
+        }
 
         if (tipoActual !== "EGRESO" || totalAh <= 0) {
           alertAhorroEl.classList.add("hidden");
@@ -554,8 +729,8 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
               </div>
             </div>
           `;
-        } else if (montoNum > libre) {
-          const dif = montoNum - libre;
+        } else if (montoEnArs > libre) {
+          const dif = montoEnArs - libre;
           alertAhorroEl.classList.remove("hidden");
           alertAhorroEl.innerHTML = `
             <div class="warning-banner">
@@ -571,14 +746,33 @@ function openNuevoMovimiento(tipoInicial = "EGRESO") {
         }
       };
 
+      const actualizarLabelMonto = () => {
+        if (!lblMonto) return;
+        const cta =
+          tipoActual === "TRANSFERENCIA"
+            ? obtenerCuentaPorId(selOrigen?.value)
+            : obtenerCuentaPorId(selCuenta?.value);
+        lblMonto.textContent = cta ? `Monto (${cta.moneda || "ARS"})` : "Monto";
+      };
+
       const actualizarCampos = () => {
         const esTr = tipoActual === "TRANSFERENCIA";
         txFields.classList.toggle("hidden", esTr);
         trFields.classList.toggle("hidden", !esTr);
+        actualizarLabelMonto();
         actualizarAlertaAhorros();
       };
       actualizarCampos();
       inpMonto?.addEventListener("input", actualizarAlertaAhorros);
+      selCuenta?.addEventListener("change", () => {
+        actualizarLabelMonto();
+        actualizarAlertaAhorros();
+      });
+      selOrigen?.addEventListener("change", () => {
+        actualizarLabelMonto();
+        actualizarAlertaAhorros();
+      });
+      selDestino?.addEventListener("change", actualizarAlertaAhorros);
 
       bodyEl.querySelectorAll("#nm-kind button").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -798,6 +992,7 @@ const ctx = {
   CATEGORIAS_SUGERIDAS,
   cargarCategoriasSugeridas,
   abrirModalNuevaCuenta,
+  abrirModalEditarCuenta,
   analizarMesDesdeDashboard,
   actualizarIndicadorIA,
   guardarPreferencias,

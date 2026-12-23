@@ -21,6 +21,7 @@ CIEN = Decimal("100")
 MAX_RESPUESTA_BYTES = 512 * 1024  # 512 KiB
 MAX_COTIZACION = Decimal("999999999999.99")
 COALESCING_FORZADO_SEG = 1.0
+COOLDOWN_CONVERSION_RED_SEG = 15.0
 
 ALIASES_DOLAR = {
     "mep": "bolsa",
@@ -30,6 +31,8 @@ ALIASES_DOLAR = {
 _FETCH_LOCK = threading.Lock()
 _CACHE_LOCK = threading.Lock()
 _MEM_CACHE: dict | None = None
+_ULTIMO_FALLO_CONV_MONO: float | None = None
+_ULTIMO_FALLO_CONV_URL: str = ""
 
 
 def _url_base_dolarapi() -> str:
@@ -487,3 +490,181 @@ def obtener_dolar_por_casa(
         detalle_estado=res.detalle_estado,
         cotizacion=encontrada,
     )
+
+
+def _respuesta_sin_datos_conversion() -> schemas.CotizacionesDivisasResponse:
+    return schemas.CotizacionesDivisasResponse(
+        disponible=False,
+        en_linea=False,
+        desactualizado=False,
+        origen="sin_datos",
+        consultado_en=datetime.now(timezone.utc),
+        ultimo_exito_en=None,
+        detalle_estado="Sin conexión a internet y aún no hay cotizaciones guardadas.",
+        dolares=[],
+        monedas=[],
+    )
+
+
+def obtener_cotizaciones_para_conversion(
+    forzar: bool = False,
+    permitir_red: bool = True,
+) -> schemas.CotizacionesDivisasResponse:
+    """
+    Obtiene cotizaciones de DolarApi optimizadas para valuación interna de cuentas.
+    Usa caché fresco si existe y aplica un cooldown breve tras fallos de red para evitar
+    esperas repetitivas en modo offline.
+    """
+    global _ULTIMO_FALLO_CONV_MONO, _ULTIMO_FALLO_CONV_URL
+
+    url_actual = _url_base_dolarapi()
+    ttl = _ttl_cache_segundos()
+    cache = _obtener_cache_actual()
+
+    if not forzar:
+        if _es_cache_fresco(cache, ttl):
+            return _respuesta_desde_cache(
+                cache,
+                en_linea=True,
+                desactualizado=False,
+                origen="cache_fresco",
+                detalle="Cotizaciones recientes obtenidas de DolarApi.",
+            )
+        if not permitir_red:
+            if cache is not None:
+                return _respuesta_desde_cache(
+                    cache,
+                    en_linea=False,
+                    desactualizado=True,
+                    origen="cache_offline",
+                    detalle="Mostrando última cotización guardada en caché local.",
+                )
+            return _respuesta_sin_datos_conversion()
+        if (
+            _ULTIMO_FALLO_CONV_MONO is not None
+            and _ULTIMO_FALLO_CONV_URL == url_actual
+            and (time.monotonic() - _ULTIMO_FALLO_CONV_MONO)
+            < COOLDOWN_CONVERSION_RED_SEG
+        ):
+            if cache is not None:
+                return _respuesta_desde_cache(
+                    cache,
+                    en_linea=False,
+                    desactualizado=True,
+                    origen="cache_offline",
+                    detalle="Sin conexión con DolarApi. Mostrando la última cotización guardada.",
+                )
+            return _respuesta_sin_datos_conversion()
+
+    res = obtener_cotizaciones_divisas(forzar=forzar)
+    if res.en_linea:
+        _ULTIMO_FALLO_CONV_MONO = None
+        _ULTIMO_FALLO_CONV_URL = ""
+    else:
+        _ULTIMO_FALLO_CONV_MONO = time.monotonic()
+        _ULTIMO_FALLO_CONV_URL = url_actual
+    return res
+
+
+def valuar_saldo_cuenta_en_ars(
+    saldo: Decimal,
+    moneda: str,
+    referencia_cotizacion: str | None,
+    cotizaciones: schemas.CotizacionesDivisasResponse | None,
+) -> tuple[Decimal | None, Decimal | None, schemas.OrigenValuacionCuentaLiteral]:
+    """
+    Convierte el saldo de una cuenta a ARS usando la cotización configurada.
+    Retorna (tasa_ars, saldo_equivalente_ars, origen_cotizacion).
+    """
+    saldo_dec = Decimal(str(saldo or 0)).quantize(CENTAVO)
+    moneda_norm = (moneda or "ARS").strip().upper()
+    if moneda_norm == "ARS":
+        return Decimal("1.00"), saldo_dec, "nativa"
+
+    if cotizaciones is None or not cotizaciones.disponible:
+        return None, None, "sin_datos"
+
+    encontrada: schemas.CotizacionDivisaItem | None = None
+    if moneda_norm == "USD":
+        ref_raw = (referencia_cotizacion or "blue").strip().lower()
+        ref_canon = ALIASES_DOLAR.get(ref_raw, ref_raw)
+        candidatos = [ref_canon]
+        for fallback in ("blue", "oficial"):
+            if fallback not in candidatos:
+                candidatos.append(fallback)
+        for casa_buscada in candidatos:
+            encontrada = next(
+                (
+                    d
+                    for d in cotizaciones.dolares
+                    if d.casa == casa_buscada or d.codigo == casa_buscada
+                ),
+                None,
+            )
+            if encontrada is not None:
+                break
+    else:
+        encontrada = next(
+            (m for m in cotizaciones.monedas if m.moneda.upper() == moneda_norm),
+            None,
+        )
+
+    if encontrada is None:
+        return None, None, "sin_datos"
+
+    # Usar venta (con respaldo a compra) para soportar casas como 'tarjeta' donde compra es null.
+    tasa = encontrada.venta if encontrada.venta is not None else encontrada.compra
+    if tasa is None or tasa <= Decimal("0.00"):
+        return None, None, "sin_datos"
+
+    tasa_dec = Decimal(str(tasa)).quantize(CENTAVO)
+    equivalente = (saldo_dec * tasa_dec).quantize(CENTAVO)
+    origen: schemas.OrigenValuacionCuentaLiteral = (
+        cotizaciones.origen
+        if cotizaciones.origen in ("en_vivo", "cache_fresco", "cache_offline")
+        else "cache_offline"
+    )
+    return tasa_dec, equivalente, origen
+
+
+def valuar_coleccion_cuentas(
+    cuentas,
+    *,
+    forzar_cotizacion: bool = False,
+    permitir_red: bool = True,
+) -> dict[int, tuple[Decimal | None, Decimal | None, schemas.OrigenValuacionCuentaLiteral]]:
+    """
+    Valúa una colección de cuentas en ARS.
+    Si todas las cuentas son ARS, no consulta caché ni red (0 ms de sobrecosto).
+    """
+    lista = list(cuentas)
+    if not lista:
+        return {}
+
+    hay_extranjeras = any(
+        (getattr(c, "moneda", "ARS") or "ARS").strip().upper() != "ARS"
+        for c in lista
+    )
+    if not hay_extranjeras:
+        return {
+            c.id: (
+                Decimal("1.00"),
+                Decimal(str(getattr(c, "saldo_actual", 0) or 0)).quantize(CENTAVO),
+                "nativa",
+            )
+            for c in lista
+        }
+
+    cotizaciones = obtener_cotizaciones_para_conversion(
+        forzar=forzar_cotizacion,
+        permitir_red=permitir_red,
+    )
+    return {
+        c.id: valuar_saldo_cuenta_en_ars(
+            Decimal(str(getattr(c, "saldo_actual", 0) or 0)),
+            getattr(c, "moneda", "ARS") or "ARS",
+            getattr(c, "referencia_cotizacion", None),
+            cotizaciones,
+        )
+        for c in lista
+    }

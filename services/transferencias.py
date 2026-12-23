@@ -8,22 +8,35 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
-from services.saldos import aplicar_deltas_saldos
+from services import ahorros as ahorros_service
+from services.saldos import aplicar_deltas_saldos, iniciar_transaccion_escritura
 
 
 def crear_transferencia(
     db: Session, transferencia_in: schemas.TransferenciaCreate
 ) -> models.Transferencia:
-    if not db.get(models.Cuenta, transferencia_in.cuenta_origen_id):
+    iniciar_transaccion_escritura(db)
+    cuenta_origen = db.get(models.Cuenta, transferencia_in.cuenta_origen_id)
+    if not cuenta_origen:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="La cuenta de origen no existe.",
         )
 
-    if not db.get(models.Cuenta, transferencia_in.cuenta_destino_id):
+    cuenta_destino = db.get(models.Cuenta, transferencia_in.cuenta_destino_id)
+    if not cuenta_destino:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="La cuenta de destino no existe.",
+        )
+
+    if (cuenta_origen.moneda or "ARS").upper() != (cuenta_destino.moneda or "ARS").upper():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Las transferencias directas requieren cuentas en la misma moneda "
+                f"(origen: {cuenta_origen.moneda}, destino: {cuenta_destino.moneda})."
+            ),
         )
 
     aplicar_deltas_saldos(
@@ -33,6 +46,20 @@ def crear_transferencia(
             transferencia_in.cuenta_destino_id: transferencia_in.monto,
         },
     )
+
+    if cuenta_origen.incluir_en_patrimonio and not cuenta_destino.incluir_en_patrimonio:
+        patrimonio_nuevo, total_ahorrado, _ = (
+            ahorros_service.obtener_totales_patrimonio_y_ahorro(db)
+        )
+        if total_ahorrado > Decimal("0.00") and total_ahorrado > patrimonio_nuevo:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "La transferencia hacia una cuenta excluida del patrimonio "
+                    "dejaría tus ahorros reservados sin respaldo suficiente."
+                ),
+            )
 
     datos = transferencia_in.model_dump(exclude_none=True)
     nueva_transferencia = models.Transferencia(**datos)
@@ -109,6 +136,7 @@ def obtener_transferencia(
 def actualizar_transferencia(
     db: Session, transferencia_id: int, transferencia_in: schemas.TransferenciaUpdate
 ) -> models.Transferencia:
+    iniciar_transaccion_escritura(db)
     tr = obtener_transferencia(db, transferencia_id)
     datos = transferencia_in.model_dump(exclude_unset=True)
 
@@ -122,21 +150,31 @@ def actualizar_transferencia(
             detail="La cuenta de origen y destino deben ser diferentes.",
         )
 
-    if nuevo_origen_id != tr.cuenta_origen_id and not db.get(
-        models.Cuenta, nuevo_origen_id
-    ):
+    cuenta_origen = db.get(models.Cuenta, nuevo_origen_id)
+    if not cuenta_origen:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="La cuenta de origen no existe.",
         )
 
-    if nuevo_destino_id != tr.cuenta_destino_id and not db.get(
-        models.Cuenta, nuevo_destino_id
-    ):
+    cuenta_destino = db.get(models.Cuenta, nuevo_destino_id)
+    if not cuenta_destino:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="La cuenta de destino no existe.",
         )
+
+    if (cuenta_origen.moneda or "ARS").upper() != (cuenta_destino.moneda or "ARS").upper():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Las transferencias directas requieren cuentas en la misma moneda "
+                f"(origen: {cuenta_origen.moneda}, destino: {cuenta_destino.moneda})."
+            ),
+        )
+
+    origen_anterior = db.get(models.Cuenta, tr.cuenta_origen_id)
+    destino_anterior = db.get(models.Cuenta, tr.cuenta_destino_id)
 
     deltas: dict[int, Decimal] = defaultdict(lambda: Decimal("0.00"))
     deltas[tr.cuenta_origen_id] += tr.monto
@@ -145,6 +183,24 @@ def actualizar_transferencia(
     deltas[nuevo_destino_id] += nuevo_monto
 
     aplicar_deltas_saldos(db, deltas)
+
+    involucra_excluida = any(
+        cta is not None and not cta.incluir_en_patrimonio
+        for cta in (cuenta_origen, cuenta_destino, origen_anterior, destino_anterior)
+    )
+    if involucra_excluida:
+        patrimonio_nuevo, total_ahorrado, _ = (
+            ahorros_service.obtener_totales_patrimonio_y_ahorro(db)
+        )
+        if total_ahorrado > Decimal("0.00") and total_ahorrado > patrimonio_nuevo:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "La modificación dejaría tus ahorros reservados sin respaldo "
+                    "suficiente en las cuentas incluidas en el patrimonio."
+                ),
+            )
 
     for campo, valor in datos.items():
         setattr(tr, campo, valor)

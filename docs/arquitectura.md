@@ -2,7 +2,7 @@
 
 [← Volver al README](../README.md) · [Índice de documentación](README.md) · [← Configuración e IA](configuracion-y-ia.md)
 
-Documento técnico de arquitectura, modelo de datos y flujos principales de **EconomyTracker (`v1.7.0`)**.
+Documento técnico de arquitectura, modelo de datos y flujos principales de **EconomyTracker (`v1.8.0`)**.
 
 ---
 
@@ -34,7 +34,7 @@ flowchart TB
         MAN["Manifest PWA + Iconos SVG/ICO"]
     end
 
-    subgraph Server["Backend FastAPI (v1.7.0)"]
+    subgraph Server["Backend FastAPI (v1.8.0)"]
         LAUNCH["launcher.py + rutas.py (Escritorio / Portable / LAN)"]
         API["12 Routers REST + /sistema/escritorio"]
         SVC["Capa de Servicios (reglas atómicas y negocio)"]
@@ -78,6 +78,9 @@ erDiagram
         int id PK
         string nombre UK
         string tipo
+        string moneda
+        string referencia_cotizacion
+        bool incluir_en_patrimonio
         decimal saldo_actual
     }
     categorias {

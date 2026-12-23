@@ -75,8 +75,7 @@ def main() -> int:
         print(f"Error: no se encontró el binario esperado en {bin_origen}", file=sys.stderr)
         return 1
 
-    if PORTABLE_DIR.exists():
-        shutil.rmtree(PORTABLE_DIR)
+    # Preservar finanzas.db, .env y user_data/ si ya existen en PORTABLE_DIR
     PORTABLE_DIR.mkdir(parents=True, exist_ok=True)
 
     bin_destino = PORTABLE_DIR / nombre_bin

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from services import ahorros as ahorros_service
+from services import divisas as divisas_service
 from services import presupuestos as presupuestos_service
 from services.fechas import desplazar_mes, mes_actual_utc, rango_mes_utc
 
@@ -97,13 +98,72 @@ def _aplicar_filtro_rango_fecha(stmt, inicio: datetime, fin: datetime, fin_inclu
     return stmt.where(models.Transaccion.fecha < fin)
 
 
+def _obtener_contexto_cuentas_incluidas(
+    db: Session,
+) -> tuple[bool, dict[int, Decimal | None]]:
+    """
+    Retorna (todas_son_ars, mapa_tasas_por_cuenta_id) para cuentas con incluir_en_patrimonio=True.
+    Si todas las cuentas incluidas son ARS, devuelve (True, {}) para usar fast-path SQL.
+    """
+    cuentas_incluidas = list(
+        db.scalars(
+            select(models.Cuenta).where(models.Cuenta.incluir_en_patrimonio.is_(True))
+        ).all()
+    )
+    if not cuentas_incluidas or all(
+        (c.moneda or "ARS").upper() == "ARS" for c in cuentas_incluidas
+    ):
+        return True, {}
+
+    vals = divisas_service.valuar_coleccion_cuentas(cuentas_incluidas)
+    mapa = {
+        c.id: vals.get(c.id, (None, None, "sin_datos"))[0]
+        for c in cuentas_incluidas
+    }
+    return False, mapa
+
+
 def _totales_flujo_rango(
     db: Session,
     inicio: datetime,
     fin: datetime,
     fin_inclusivo: bool,
     cuenta_id: int | None,
+    *,
+    ctx_incluidas: tuple[bool, dict[int, Decimal | None]] | None = None,
 ) -> tuple[Decimal, Decimal, int, int]:
+    if cuenta_id is None:
+        todas_ars, mapa_tasas = (
+            ctx_incluidas
+            if ctx_incluidas is not None
+            else _obtener_contexto_cuentas_incluidas(db)
+        )
+        if not todas_ars:
+            if not mapa_tasas:
+                return CERO, CERO, 0, 0
+            stmt_tx = select(
+                models.Transaccion.tipo,
+                models.Transaccion.monto,
+                models.Transaccion.cuenta_id,
+            ).where(models.Transaccion.cuenta_id.in_(list(mapa_tasas.keys())))
+            stmt_tx = _aplicar_filtro_rango_fecha(stmt_tx, inicio, fin, fin_inclusivo)
+            ing_total = CERO
+            egr_total = CERO
+            cant_ing = 0
+            cant_egr = 0
+            for tipo_tx, monto_tx, cta_id in db.execute(stmt_tx).all():
+                tasa = mapa_tasas.get(cta_id)
+                if tasa is None:
+                    continue
+                monto_ars = (_a_moneda(monto_tx) * tasa).quantize(CENTAVO)
+                if tipo_tx == "INGRESO":
+                    ing_total += monto_ars
+                    cant_ing += 1
+                else:
+                    egr_total += monto_ars
+                    cant_egr += 1
+            return ing_total.quantize(CENTAVO), egr_total.quantize(CENTAVO), cant_ing, cant_egr
+
     stmt = select(
         func.coalesce(
             func.sum(
@@ -135,6 +195,10 @@ def _totales_flujo_rango(
     stmt = _aplicar_filtro_rango_fecha(stmt, inicio, fin, fin_inclusivo)
     if cuenta_id is not None:
         stmt = stmt.where(models.Transaccion.cuenta_id == cuenta_id)
+    else:
+        stmt = stmt.join(
+            models.Cuenta, models.Transaccion.cuenta_id == models.Cuenta.id
+        ).where(models.Cuenta.incluir_en_patrimonio.is_(True))
 
     ing_raw, egr_raw, cant_ing, cant_egr = db.execute(stmt).one()
     return (
@@ -145,32 +209,78 @@ def _totales_flujo_rango(
     )
 
 
-def obtener_patrimonio(db: Session) -> schemas.PatrimonioResponse:
+def obtener_patrimonio(
+    db: Session, *, forzar_cotizacion: bool = False
+) -> schemas.PatrimonioResponse:
     stmt = select(models.Cuenta).order_by(
         models.Cuenta.saldo_actual.desc(), models.Cuenta.id.asc()
     )
     cuentas = list(db.scalars(stmt).all())
+    valuaciones = divisas_service.valuar_coleccion_cuentas(
+        cuentas, forzar_cotizacion=forzar_cotizacion
+    )
 
-    patrimonio_total = sum(
-        (_a_moneda(c.saldo_actual) for c in cuentas),
-        start=CERO,
-    ).quantize(CENTAVO)
+    patrimonio_total = CERO
+    total_excluido_ars = CERO
+    cantidad_incluidas = 0
+    cantidad_excluidas = 0
+    cotizacion_pendiente = False
+
+    datos_cuentas = []
+    for c in cuentas:
+        saldo = _a_moneda(c.saldo_actual)
+        tasa_ars, saldo_eq_ars, origen = valuaciones.get(
+            c.id, (None, None, "sin_datos")
+        )
+        incluida = bool(c.incluir_en_patrimonio)
+        if incluida:
+            cantidad_incluidas += 1
+            if saldo_eq_ars is not None:
+                patrimonio_total += saldo_eq_ars
+            else:
+                cotizacion_pendiente = True
+        else:
+            cantidad_excluidas += 1
+            if saldo_eq_ars is not None:
+                total_excluido_ars += saldo_eq_ars
+        datos_cuentas.append((c, saldo, tasa_ars, saldo_eq_ars, origen, incluida))
+
+    patrimonio_total = patrimonio_total.quantize(CENTAVO)
+    total_excluido_ars = total_excluido_ars.quantize(CENTAVO)
+
+    datos_cuentas.sort(
+        key=lambda tup: (
+            0 if tup[5] else 1,
+            -(tup[3] if tup[3] is not None else tup[1]),
+            tup[0].id,
+        )
+    )
 
     items_cuentas: list[schemas.CuentaPatrimonioItem] = []
     agrupado_tipo: dict[str, list[Decimal]] = defaultdict(list)
 
-    for c in cuentas:
-        saldo = _a_moneda(c.saldo_actual)
+    for c, saldo, tasa_ars, saldo_eq_ars, origen, incluida in datos_cuentas:
+        if incluida and saldo_eq_ars is not None:
+            porcentaje = _calcular_porcentaje(saldo_eq_ars, patrimonio_total)
+            agrupado_tipo[c.tipo].append(saldo_eq_ars)
+        else:
+            porcentaje = CERO
+
         items_cuentas.append(
             schemas.CuentaPatrimonioItem(
                 id=c.id,
                 nombre=c.nombre,
                 tipo=c.tipo,
+                moneda=c.moneda,  # type: ignore[arg-type]
+                referencia_cotizacion=c.referencia_cotizacion,  # type: ignore[arg-type]
+                incluir_en_patrimonio=incluida,
                 saldo_actual=saldo,
-                porcentaje_total=_calcular_porcentaje(saldo, patrimonio_total),
+                tasa_ars=tasa_ars,
+                saldo_equivalente_ars=saldo_eq_ars,
+                origen_cotizacion=origen,
+                porcentaje_total=porcentaje,
             )
         )
-        agrupado_tipo[c.tipo].append(saldo)
 
     items_tipo: list[schemas.TipoCuentaPatrimonioItem] = []
     for tipo, saldos in agrupado_tipo.items():
@@ -189,6 +299,10 @@ def obtener_patrimonio(db: Session) -> schemas.PatrimonioResponse:
     return schemas.PatrimonioResponse(
         patrimonio_total=patrimonio_total,
         cantidad_cuentas=len(cuentas),
+        cantidad_cuentas_incluidas=cantidad_incluidas,
+        cantidad_cuentas_excluidas=cantidad_excluidas,
+        total_excluido_ars=total_excluido_ars,
+        cotizacion_pendiente=cotizacion_pendiente,
         cuentas=items_cuentas,
         por_tipo=items_tipo,
     )
@@ -206,8 +320,11 @@ def obtener_flujo_periodo(
         mes_anio, fecha_desde, fecha_hasta
     )
 
+    ctx_incluidas = (
+        _obtener_contexto_cuentas_incluidas(db) if cuenta_id is None else None
+    )
     ingresos, egresos, cant_ing, cant_egr = _totales_flujo_rango(
-        db, inicio, fin, fin_inclusivo, cuenta_id
+        db, inicio, fin, fin_inclusivo, cuenta_id, ctx_incluidas=ctx_incluidas
     )
     balance_neto = (ingresos - egresos).quantize(CENTAVO)
     tasa_actual = _calcular_tasa_ahorro(ingresos, balance_neto)
@@ -217,7 +334,7 @@ def obtener_flujo_periodo(
         mes_anterior = desplazar_mes(mes_efectivo, -1)
         ini_ant, fin_ant = rango_mes_utc(mes_anterior)
         ing_ant, egr_ant, _, _ = _totales_flujo_rango(
-            db, ini_ant, fin_ant, False, cuenta_id
+            db, ini_ant, fin_ant, False, cuenta_id, ctx_incluidas=ctx_incluidas
         )
         bal_ant = (ing_ant - egr_ant).quantize(CENTAVO)
         tasa_ant = _calcular_tasa_ahorro(ing_ant, bal_ant)
@@ -274,6 +391,63 @@ def obtener_distribucion_categorias(
         mes_anio, fecha_desde, fecha_hasta
     )
 
+    if cuenta_id is None:
+        todas_ars, mapa_tasas = _obtener_contexto_cuentas_incluidas(db)
+        if not todas_ars:
+            acum: dict[int, list] = {}
+            if mapa_tasas:
+                stmt_py = (
+                    select(
+                        models.Categoria.id,
+                        models.Categoria.nombre,
+                        models.Transaccion.monto,
+                        models.Transaccion.cuenta_id,
+                    )
+                    .join(
+                        models.Categoria,
+                        models.Transaccion.categoria_id == models.Categoria.id,
+                    )
+                    .where(models.Transaccion.tipo == tipo)
+                    .where(models.Transaccion.cuenta_id.in_(list(mapa_tasas.keys())))
+                )
+                stmt_py = _aplicar_filtro_rango_fecha(stmt_py, inicio, fin, fin_inclusivo)
+                for cat_id, cat_nombre, monto_tx, cta_id in db.execute(stmt_py).all():
+                    tasa = mapa_tasas.get(cta_id)
+                    if tasa is None:
+                        continue
+                    monto_ars = (_a_moneda(monto_tx) * tasa).quantize(CENTAVO)
+                    if cat_id not in acum:
+                        acum[cat_id] = [cat_nombre, CERO, 0]
+                    acum[cat_id][1] += monto_ars
+                    acum[cat_id][2] += 1
+            filas = [
+                (cat_id, data[0], data[1].quantize(CENTAVO), data[2])
+                for cat_id, data in acum.items()
+            ]
+            filas.sort(key=lambda r: (-r[2], r[1]))
+            total_periodo = sum((r[2] for r in filas), start=CERO).quantize(CENTAVO)
+            cantidad_total = sum(r[3] for r in filas)
+            categorias = [
+                schemas.CategoriaDistribucionItem(
+                    categoria_id=cat_id,
+                    categoria_nombre=cat_nombre,
+                    monto_total=monto,
+                    cantidad_transacciones=cant,
+                    porcentaje_total=_calcular_porcentaje(monto, total_periodo),
+                )
+                for cat_id, cat_nombre, monto, cant in filas
+            ]
+            return schemas.DistribucionCategoriasResponse(
+                mes_anio=mes_efectivo,
+                fecha_inicio=inicio,
+                fecha_fin=fin,
+                tipo=tipo,
+                cuenta_id=cuenta_id,
+                total_periodo=total_periodo,
+                cantidad_transacciones=cantidad_total,
+                categorias=categorias,
+            )
+
     total_col = func.coalesce(func.sum(models.Transaccion.monto), 0).label("total")
     stmt = (
         select(
@@ -291,6 +465,10 @@ def obtener_distribucion_categorias(
     stmt = _aplicar_filtro_rango_fecha(stmt, inicio, fin, fin_inclusivo)
     if cuenta_id is not None:
         stmt = stmt.where(models.Transaccion.cuenta_id == cuenta_id)
+    else:
+        stmt = stmt.join(
+            models.Cuenta, models.Transaccion.cuenta_id == models.Cuenta.id
+        ).where(models.Cuenta.incluir_en_patrimonio.is_(True))
 
     stmt = stmt.group_by(models.Categoria.id, models.Categoria.nombre).order_by(
         total_col.desc(), models.Categoria.nombre.asc()
@@ -341,47 +519,85 @@ def obtener_evolucion_mensual(
     inicio_global, _ = rango_mes_utc(mes_desde)
     _, fin_global = rango_mes_utc(mes_fin)
 
-    mes_col = func.strftime("%Y-%m", models.Transaccion.fecha).label("mes_anio")
-    stmt = (
-        select(
-            mes_col,
-            func.coalesce(
-                func.sum(
-                    case(
-                        (
-                            models.Transaccion.tipo == "INGRESO",
-                            models.Transaccion.monto,
-                        ),
-                        else_=0,
+    por_mes: dict[str, tuple[Decimal, Decimal]] = {}
+    usar_sql_evol = True
+    if cuenta_id is None:
+        todas_ars, mapa_tasas = _obtener_contexto_cuentas_incluidas(db)
+        if not todas_ars:
+            usar_sql_evol = False
+            if mapa_tasas:
+                acum_mes: dict[str, list[Decimal]] = defaultdict(lambda: [CERO, CERO])
+                stmt_py = (
+                    select(
+                        func.strftime("%Y-%m", models.Transaccion.fecha),
+                        models.Transaccion.tipo,
+                        models.Transaccion.monto,
+                        models.Transaccion.cuenta_id,
                     )
+                    .where(models.Transaccion.fecha >= inicio_global)
+                    .where(models.Transaccion.fecha < fin_global)
+                    .where(models.Transaccion.cuenta_id.in_(list(mapa_tasas.keys())))
+                )
+                for mes_key, tipo_tx, monto_tx, cta_id in db.execute(stmt_py).all():
+                    tasa = mapa_tasas.get(cta_id)
+                    if tasa is None or mes_key is None:
+                        continue
+                    monto_ars = (_a_moneda(monto_tx) * tasa).quantize(CENTAVO)
+                    if tipo_tx == "INGRESO":
+                        acum_mes[mes_key][0] += monto_ars
+                    else:
+                        acum_mes[mes_key][1] += monto_ars
+                por_mes = {
+                    k: (v[0].quantize(CENTAVO), v[1].quantize(CENTAVO))
+                    for k, v in acum_mes.items()
+                }
+
+    if usar_sql_evol:
+        mes_col = func.strftime("%Y-%m", models.Transaccion.fecha).label("mes_anio")
+        stmt = (
+            select(
+                mes_col,
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                models.Transaccion.tipo == "INGRESO",
+                                models.Transaccion.monto,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
                 ),
-                0,
-            ),
-            func.coalesce(
-                func.sum(
-                    case(
-                        (
-                            models.Transaccion.tipo == "EGRESO",
-                            models.Transaccion.monto,
-                        ),
-                        else_=0,
-                    )
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                models.Transaccion.tipo == "EGRESO",
+                                models.Transaccion.monto,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
                 ),
-                0,
-            ),
+            )
+            .where(models.Transaccion.fecha >= inicio_global)
+            .where(models.Transaccion.fecha < fin_global)
         )
-        .where(models.Transaccion.fecha >= inicio_global)
-        .where(models.Transaccion.fecha < fin_global)
-    )
-    if cuenta_id is not None:
-        stmt = stmt.where(models.Transaccion.cuenta_id == cuenta_id)
+        if cuenta_id is not None:
+            stmt = stmt.where(models.Transaccion.cuenta_id == cuenta_id)
+        else:
+            stmt = stmt.join(
+                models.Cuenta, models.Transaccion.cuenta_id == models.Cuenta.id
+            ).where(models.Cuenta.incluir_en_patrimonio.is_(True))
 
-    stmt = stmt.group_by(mes_col)
+        stmt = stmt.group_by(mes_col)
 
-    por_mes: dict[str, tuple[Decimal, Decimal]] = {
-        mes_key: (_a_moneda(ing), _a_moneda(egr))
-        for mes_key, ing, egr in db.execute(stmt).all()
-    }
+        por_mes = {
+            mes_key: (_a_moneda(ing), _a_moneda(egr))
+            for mes_key, ing, egr in db.execute(stmt).all()
+        }
 
     serie: list[schemas.EvolucionMensualItem] = []
     ingresos_acumulados = CERO

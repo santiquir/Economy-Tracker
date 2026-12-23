@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
+from services import divisas as divisas_service
 from services.fechas import rango_mes_utc
 
 
@@ -105,32 +106,83 @@ def obtener_resumen_presupuestos(
     db: Session, mes_anio: str
 ) -> list[schemas.PresupuestoEstadoResponse]:
     inicio, fin = rango_mes_utc(mes_anio)
+    cuentas_incluidas = list(
+        db.scalars(
+            select(models.Cuenta).where(models.Cuenta.incluir_en_patrimonio.is_(True))
+        ).all()
+    )
+    todas_ars = not cuentas_incluidas or all(
+        (c.moneda or "ARS").upper() == "ARS" for c in cuentas_incluidas
+    )
 
-    stmt = (
-        select(
-            models.Presupuesto,
-            models.Categoria.nombre,
-            func.coalesce(func.sum(models.Transaccion.monto), Decimal("0.00")),
-        )
-        .join(
-            models.Categoria,
-            models.Presupuesto.categoria_id == models.Categoria.id,
-        )
-        .outerjoin(
-            models.Transaccion,
+    if todas_ars:
+        ids_incluidas = [c.id for c in cuentas_incluidas]
+        cond_join = (
             and_(
                 models.Transaccion.categoria_id == models.Presupuesto.categoria_id,
                 models.Transaccion.tipo == "EGRESO",
                 models.Transaccion.fecha >= inicio,
                 models.Transaccion.fecha < fin,
-            ),
+                models.Transaccion.cuenta_id.in_(ids_incluidas),
+            )
+            if ids_incluidas
+            else and_(models.Transaccion.id == -1)
         )
-        .where(models.Presupuesto.mes_anio == mes_anio)
-        .group_by(models.Presupuesto.id, models.Categoria.nombre)
-        .order_by(models.Categoria.nombre.asc())
-    )
+        stmt = (
+            select(
+                models.Presupuesto,
+                models.Categoria.nombre,
+                func.coalesce(func.sum(models.Transaccion.monto), Decimal("0.00")),
+            )
+            .join(
+                models.Categoria,
+                models.Presupuesto.categoria_id == models.Categoria.id,
+            )
+            .outerjoin(models.Transaccion, cond_join)
+            .where(models.Presupuesto.mes_anio == mes_anio)
+            .group_by(models.Presupuesto.id, models.Categoria.nombre)
+            .order_by(models.Categoria.nombre.asc())
+        )
+        resultados = db.execute(stmt).all()
+    else:
+        vals = divisas_service.valuar_coleccion_cuentas(cuentas_incluidas)
+        mapa_tasas = {
+            c.id: vals.get(c.id, (None, None, "sin_datos"))[0]
+            for c in cuentas_incluidas
+        }
+        gasto_por_cat: dict[int, Decimal] = {}
+        stmt_eg = (
+            select(
+                models.Transaccion.categoria_id,
+                models.Transaccion.monto,
+                models.Transaccion.cuenta_id,
+            )
+            .where(models.Transaccion.tipo == "EGRESO")
+            .where(models.Transaccion.fecha >= inicio)
+            .where(models.Transaccion.fecha < fin)
+            .where(models.Transaccion.cuenta_id.in_(list(mapa_tasas.keys())))
+        )
+        for cat_id, monto_tx, cta_id in db.execute(stmt_eg).all():
+            tasa = mapa_tasas.get(cta_id)
+            if tasa is None:
+                continue
+            monto_ars = (Decimal(str(monto_tx)) * tasa).quantize(Decimal("0.01"))
+            gasto_por_cat[cat_id] = gasto_por_cat.get(cat_id, Decimal("0.00")) + monto_ars
 
-    resultados = db.execute(stmt).all()
+        filas_pres = db.execute(
+            select(models.Presupuesto, models.Categoria.nombre)
+            .join(
+                models.Categoria,
+                models.Presupuesto.categoria_id == models.Categoria.id,
+            )
+            .where(models.Presupuesto.mes_anio == mes_anio)
+            .order_by(models.Categoria.nombre.asc())
+        ).all()
+        resultados = [
+            (p, cat_nombre, gasto_por_cat.get(p.categoria_id, Decimal("0.00")))
+            for p, cat_nombre in filas_pres
+        ]
+
     resumen: list[schemas.PresupuestoEstadoResponse] = []
 
     for presupuesto, categoria_nombre, total_gastado in resultados:

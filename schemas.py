@@ -9,6 +9,63 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 MES_ANIO_PATTERN = r"^(19\d{2}|2[0-9]\d{2})-(0[1-9]|1[0-2])$"
 
+MONEDAS_CUENTA_VALIDAS = ("ARS", "USD", "EUR", "BRL", "CLP", "UYU")
+REFERENCIAS_COTIZACION_VALIDAS = (
+    "oficial",
+    "blue",
+    "bolsa",
+    "contadoconliqui",
+    "tarjeta",
+    "mayorista",
+    "cripto",
+)
+ALIASES_REFERENCIA_COTIZACION = {
+    "mep": "bolsa",
+    "ccl": "contadoconliqui",
+}
+
+MonedaCuentaLiteral = Literal["ARS", "USD", "EUR", "BRL", "CLP", "UYU"]
+ReferenciaCotizacionLiteral = Literal[
+    "oficial",
+    "blue",
+    "bolsa",
+    "contadoconliqui",
+    "tarjeta",
+    "mayorista",
+    "cripto",
+]
+OrigenValuacionCuentaLiteral = Literal[
+    "nativa", "en_vivo", "cache_fresco", "cache_offline", "sin_datos"
+]
+
+
+def normalizar_referencia_cotizacion(v: str | None) -> str | None:
+    if v is None:
+        return None
+    limpia = str(v).strip().lower()
+    if not limpia:
+        return None
+    return ALIASES_REFERENCIA_COTIZACION.get(limpia, limpia)
+
+
+def normalizar_moneda_y_referencia(
+    moneda: str, referencia: str | None
+) -> tuple[str, str | None]:
+    moneda_norm = (moneda or "ARS").strip().upper()
+    if moneda_norm not in MONEDAS_CUENTA_VALIDAS:
+        raise ValueError(f"Moneda de cuenta no soportada: '{moneda}'.")
+    ref_norm = normalizar_referencia_cotizacion(referencia)
+    if moneda_norm == "ARS":
+        return "ARS", None
+    if moneda_norm == "USD":
+        ref_final = ref_norm or "blue"
+        if ref_final not in REFERENCIAS_COTIZACION_VALIDAS:
+            raise ValueError(
+                f"Referencia de cotización inválida para USD: '{referencia}'."
+            )
+        return "USD", ref_final
+    return moneda_norm, "oficial"
+
 
 def normalizar_fecha_utc(v: datetime | None) -> datetime | None:
     """Normaliza un datetime a UTC (asumiendo UTC si viene naive)."""
@@ -40,8 +97,25 @@ class UpdateBaseModel(BaseModel):
 class CuentaBase(BaseModel):
     nombre: str = Field(min_length=1, max_length=100, examples=["Mercado Pago"])
     tipo: str = Field(min_length=1, max_length=50, examples=["Billetera Virtual"])
+    moneda: MonedaCuentaLiteral = "ARS"
+    referencia_cotizacion: ReferenciaCotizacionLiteral | None = None
+    incluir_en_patrimonio: bool = True
 
     model_config = ConfigDict(str_strip_whitespace=True)
+
+    @field_validator("moneda", mode="before")
+    @classmethod
+    def normalizar_moneda(cls, v):
+        if v is None or str(v).strip() == "":
+            return "ARS"
+        return str(v).strip().upper()
+
+    @field_validator("referencia_cotizacion", mode="before")
+    @classmethod
+    def normalizar_ref(cls, v):
+        if v is None:
+            return None
+        return normalizar_referencia_cotizacion(v)
 
 
 class CuentaCreate(CuentaBase):
@@ -50,15 +124,56 @@ class CuentaCreate(CuentaBase):
         default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2
     )
 
+    @model_validator(mode="after")
+    def validar_moneda_referencia(self):
+        moneda_norm, ref_norm = normalizar_moneda_y_referencia(
+            self.moneda, self.referencia_cotizacion
+        )
+        self.moneda = moneda_norm  # type: ignore[assignment]
+        self.referencia_cotizacion = ref_norm  # type: ignore[assignment]
+        return self
+
 
 class CuentaUpdate(UpdateBaseModel):
     nombre: str | None = Field(default=None, min_length=1, max_length=100)
     tipo: str | None = Field(default=None, min_length=1, max_length=50)
+    moneda: MonedaCuentaLiteral | None = None
+    referencia_cotizacion: ReferenciaCotizacionLiteral | None = None
+    incluir_en_patrimonio: bool | None = None
+    saldo_actual: Decimal | None = Field(
+        default=None, ge=0, max_digits=12, decimal_places=2
+    )
+
+    @field_validator("moneda", mode="before")
+    @classmethod
+    def normalizar_moneda(cls, v):
+        if v is None:
+            return None
+        return str(v).strip().upper()
+
+    @field_validator("referencia_cotizacion", mode="before")
+    @classmethod
+    def normalizar_ref(cls, v):
+        if v is None:
+            return None
+        return normalizar_referencia_cotizacion(v)
+
+    @model_validator(mode="after")
+    def validar_campos_actualizacion(self):
+        if not self.model_fields_set:
+            raise ValueError("Debe enviar al menos un campo para actualizar.")
+        for campo in self.model_fields_set:
+            if campo != "referencia_cotizacion" and getattr(self, campo) is None:
+                raise ValueError(f"El campo '{campo}' no puede ser nulo.")
+        return self
 
 
 class CuentaResponse(CuentaBase):
     id: int
     saldo_actual: Decimal
+    tasa_ars: Decimal | None = None
+    saldo_equivalente_ars: Decimal | None = None
+    origen_cotizacion: OrigenValuacionCuentaLiteral = "nativa"
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -290,7 +405,13 @@ class CuentaPatrimonioItem(BaseModel):
     id: int
     nombre: str
     tipo: str
+    moneda: MonedaCuentaLiteral = "ARS"
+    referencia_cotizacion: ReferenciaCotizacionLiteral | None = None
+    incluir_en_patrimonio: bool = True
     saldo_actual: Decimal
+    tasa_ars: Decimal | None = None
+    saldo_equivalente_ars: Decimal | None = None
+    origen_cotizacion: OrigenValuacionCuentaLiteral = "nativa"
     porcentaje_total: Decimal
 
 
@@ -304,6 +425,10 @@ class TipoCuentaPatrimonioItem(BaseModel):
 class PatrimonioResponse(BaseModel):
     patrimonio_total: Decimal
     cantidad_cuentas: int
+    cantidad_cuentas_incluidas: int = 0
+    cantidad_cuentas_excluidas: int = 0
+    total_excluido_ars: Decimal = Decimal("0.00")
+    cotizacion_pendiente: bool = False
     cuentas: list[CuentaPatrimonioItem]
     por_tipo: list[TipoCuentaPatrimonioItem]
 
@@ -990,11 +1115,28 @@ class CuentaRespaldoItem(BaseModel):
     id: int = Field(ge=1, le=MAX_SQLITE_ID)
     nombre: str = Field(min_length=1, max_length=100)
     tipo: str = Field(min_length=1, max_length=50)
+    moneda: MonedaCuentaLiteral = "ARS"
+    referencia_cotizacion: ReferenciaCotizacionLiteral | None = None
+    incluir_en_patrimonio: bool = True
     saldo_actual: Decimal = Field(
         ge=0, le=Decimal("9999999999.99"), max_digits=12, decimal_places=2
     )
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("moneda", mode="before")
+    @classmethod
+    def normalizar_moneda(cls, v):
+        if v is None or str(v).strip() == "":
+            return "ARS"
+        return str(v).strip().upper()
+
+    @field_validator("referencia_cotizacion", mode="before")
+    @classmethod
+    def normalizar_ref(cls, v):
+        if v is None:
+            return None
+        return normalizar_referencia_cotizacion(v)
 
 
 class CategoriaRespaldoItem(BaseModel):
@@ -1145,7 +1287,7 @@ class ConteoRespaldo(BaseModel):
 
 class MetadataRespaldo(BaseModel):
     formato: Literal["economytracker-backup"] = "economytracker-backup"
-    version_esquema: Literal[1, 2] = 2
+    version_esquema: Literal[1, 2, 3] = 3
     alembic_revision: str | None = Field(default=None, max_length=64)
     exportado_en: datetime
     incluye_configuracion_ia: bool

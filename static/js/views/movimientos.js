@@ -4,7 +4,7 @@ import {
   descargarCSV,
   escapeHtml,
   formatearFechaHoraLocal,
-  formatearMoneda,
+  formatearMontoCuenta,
   inputLocalAIsoUtc,
   isoUtcParaInputLocal,
 } from "/static/js/format.js";
@@ -14,6 +14,7 @@ let listaActual = [];
 
 export async function renderMovimientos(container, ctx) {
   const { state } = ctx;
+  const cuentasObjMap = new Map(state.cuentas.map((c) => [c.id, c]));
   const cuentasMap = new Map(state.cuentas.map((c) => [c.id, c.nombre]));
   const categoriasMap = new Map(state.categorias.map((c) => [c.id, c.nombre]));
 
@@ -134,6 +135,8 @@ export async function renderMovimientos(container, ctx) {
           <tbody>
             ${filtrados
               .map((tx) => {
+                const cta = cuentasObjMap.get(tx.cuenta_id);
+                const monedaTx = cta?.moneda || "ARS";
                 const esIng = tx.tipo === "INGRESO";
                 const cls = esIng ? "text-ingreso" : "text-egreso";
                 const badgeCls = esIng ? "badge-ingreso" : "badge-egreso";
@@ -145,7 +148,7 @@ export async function renderMovimientos(container, ctx) {
                     <td data-label="Cuenta">${escapeHtml(cuentasMap.get(tx.cuenta_id) || `#${tx.cuenta_id}`)}</td>
                     <td data-label="Categoría">${escapeHtml(categoriasMap.get(tx.categoria_id) || `#${tx.categoria_id}`)}</td>
                     <td data-label="Tipo"><span class="badge ${badgeCls}">${escapeHtml(tx.tipo)}</span></td>
-                    <td data-label="Monto" class="num monto ${cls}"><strong>${signo}${escapeHtml(formatearMoneda(tx.monto))}</strong></td>
+                    <td data-label="Monto" class="num monto ${cls}"><strong>${signo}${escapeHtml(formatearMontoCuenta(tx.monto, monedaTx))}</strong></td>
                     <td data-label="Acciones" class="num">
                       <div class="row-actions">
                         <button type="button" class="btn btn-secondary btn-sm" data-edit="${tx.id}">Editar</button>
@@ -174,13 +177,15 @@ export async function renderMovimientos(container, ctx) {
           </thead>
           <tbody>
             ${filtrados
-              .map((tr) => `
+              .map((tr) => {
+                const monedaTr = cuentasObjMap.get(tr.cuenta_origen_id)?.moneda || "ARS";
+                return `
                 <tr>
                   <td data-label="Fecha" class="tabular">${escapeHtml(formatearFechaHoraLocal(tr.fecha))}</td>
                   <td data-label="Motivo"><strong>${escapeHtml(tr.motivo)}</strong></td>
                   <td data-label="Origen">${escapeHtml(cuentasMap.get(tr.cuenta_origen_id) || `#${tr.cuenta_origen_id}`)}</td>
                   <td data-label="Destino">${escapeHtml(cuentasMap.get(tr.cuenta_destino_id) || `#${tr.cuenta_destino_id}`)}</td>
-                  <td data-label="Monto" class="num monto text-accent"><strong>${escapeHtml(formatearMoneda(tr.monto))}</strong></td>
+                  <td data-label="Monto" class="num monto text-accent"><strong>${escapeHtml(formatearMontoCuenta(tr.monto, monedaTr))}</strong></td>
                   <td data-label="Acciones" class="num">
                     <div class="row-actions">
                       <button type="button" class="btn btn-secondary btn-sm" data-edit="${tr.id}">Editar</button>
@@ -188,7 +193,8 @@ export async function renderMovimientos(container, ctx) {
                     </div>
                   </td>
                 </tr>
-              `)
+              `;
+              })
               .join("")}
           </tbody>
         </table>
@@ -291,7 +297,7 @@ export async function renderMovimientos(container, ctx) {
     if (pestanaActiva === "transacciones") {
       descargarCSV(
         "transacciones_economytracker.csv",
-        ["ID", "Fecha (Local)", "Motivo", "Cuenta", "Categoría", "Tipo", "Monto"],
+        ["ID", "Fecha (Local)", "Motivo", "Cuenta", "Categoría", "Tipo", "Moneda", "Monto"],
         filtrados.map((tx) => [
           tx.id,
           formatearFechaHoraLocal(tx.fecha),
@@ -299,19 +305,21 @@ export async function renderMovimientos(container, ctx) {
           cuentasMap.get(tx.cuenta_id) || tx.cuenta_id,
           categoriasMap.get(tx.categoria_id) || tx.categoria_id,
           tx.tipo,
+          cuentasObjMap.get(tx.cuenta_id)?.moneda || "ARS",
           tx.monto,
         ])
       );
     } else {
       descargarCSV(
         "transferencias_economytracker.csv",
-        ["ID", "Fecha (Local)", "Motivo", "Cuenta Origen", "Cuenta Destino", "Monto"],
+        ["ID", "Fecha (Local)", "Motivo", "Cuenta Origen", "Cuenta Destino", "Moneda", "Monto"],
         filtrados.map((tr) => [
           tr.id,
           formatearFechaHoraLocal(tr.fecha),
           tr.motivo,
           cuentasMap.get(tr.cuenta_origen_id) || tr.cuenta_origen_id,
           cuentasMap.get(tr.cuenta_destino_id) || tr.cuenta_destino_id,
+          cuentasObjMap.get(tr.cuenta_origen_id)?.moneda || "ARS",
           tr.monto,
         ])
       );
@@ -327,7 +335,7 @@ function abrirModalEditarTransaccion(tx, ctx) {
   const opcCuentas = state.cuentas
     .map(
       (c) =>
-        `<option value="${c.id}" ${c.id === tx.cuenta_id ? "selected" : ""}>${escapeHtml(c.nombre)} (${escapeHtml(formatearMoneda(c.saldo_actual))})</option>`
+        `<option value="${c.id}" ${c.id === tx.cuenta_id ? "selected" : ""}>${escapeHtml(c.nombre)} (${escapeHtml(formatearMontoCuenta(c.saldo_actual, c.moneda || "ARS"))})</option>`
     )
     .join("");
   const opcCats = state.categorias
@@ -417,7 +425,7 @@ function abrirModalEditarTransferencia(tr, ctx) {
     state.cuentas
       .map(
         (c) =>
-          `<option value="${c.id}" ${c.id === selectedId ? "selected" : ""}>${escapeHtml(c.nombre)} (${escapeHtml(formatearMoneda(c.saldo_actual))})</option>`
+          `<option value="${c.id}" ${c.id === selectedId ? "selected" : ""}>${escapeHtml(c.nombre)} (${escapeHtml(formatearMontoCuenta(c.saldo_actual, c.moneda || "ARS"))})</option>`
       )
       .join("");
 
@@ -477,10 +485,13 @@ function abrirModalEditarTransferencia(tr, ctx) {
 
 function abrirModalEliminarMovimiento(item, tipoVista, ctx, recargar) {
   const etiqueta = tipoVista === "transacciones" ? "transacción" : "transferencia";
+  const ctaId = tipoVista === "transacciones" ? item.cuenta_id : item.cuenta_origen_id;
+  const cta = ctx.state.cuentas.find((c) => c.id === ctaId);
+  const moneda = cta?.moneda || "ARS";
   ctx.openModal({
     title: `Eliminar ${etiqueta} #${item.id}`,
     html: `
-      <p>¿Confirmás eliminar <strong>${escapeHtml(item.motivo)}</strong> por <strong class="monto">${escapeHtml(formatearMoneda(item.monto))}</strong>?</p>
+      <p>¿Confirmás eliminar <strong>${escapeHtml(item.motivo)}</strong> por <strong class="monto">${escapeHtml(formatearMontoCuenta(item.monto, moneda))}</strong>?</p>
       <p class="card-subtitle">Esta acción revertirá automáticamente su impacto sobre el saldo de las cuentas involucradas (si una cuenta quedara negativa, el sistema lo rechazará).</p>
       <div class="form-actions">
         <button type="button" class="btn btn-secondary" id="btn-cancel-del">Cancelar</button>

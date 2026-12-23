@@ -4,6 +4,40 @@ const STORAGE_CURRENCY_KEY = "et_moneda";
 const MONEDAS_VALIDAS = new Set(["ARS", "USD", "EUR"]);
 const SIMBOLOS_MONEDA = { ARS: "$", USD: "US$", EUR: "€", BRL: "R$", CLP: "CLP$", UYU: "$U" };
 
+export const MONEDAS_CUENTA = [
+  { codigo: "ARS", etiqueta: "ARS ($) — Peso argentino" },
+  { codigo: "USD", etiqueta: "USD (US$) — Dólar estadounidense" },
+  { codigo: "EUR", etiqueta: "EUR (€) — Euro" },
+  { codigo: "BRL", etiqueta: "BRL (R$) — Real brasileño" },
+  { codigo: "CLP", etiqueta: "CLP (CLP$) — Peso chileno" },
+  { codigo: "UYU", etiqueta: "UYU ($U) — Peso uruguayo" },
+];
+
+export const REFERENCIAS_COTIZACION_USD = [
+  { codigo: "blue", etiqueta: "Dólar Blue" },
+  { codigo: "tarjeta", etiqueta: "Dólar Tarjeta (Steam / exterior)" },
+  { codigo: "bolsa", etiqueta: "Dólar MEP (Bolsa)" },
+  { codigo: "oficial", etiqueta: "Dólar Oficial" },
+  { codigo: "cripto", etiqueta: "Dólar Cripto" },
+  { codigo: "contadoconliqui", etiqueta: "Dólar CCL" },
+  { codigo: "mayorista", etiqueta: "Dólar Mayorista" },
+];
+
+export function etiquetaReferenciaCotizacion(moneda = "ARS", referencia = null) {
+  const m = String(moneda || "ARS").toUpperCase();
+  if (m === "ARS") return "Peso argentino";
+  if (m === "USD") {
+    const ref = String(referencia || "blue").toLowerCase();
+    const encontrada = REFERENCIAS_COTIZACION_USD.find((r) => r.codigo === ref);
+    return encontrada ? encontrada.etiqueta : `Dólar (${ref})`;
+  }
+  return "Oficial DolarApi";
+}
+
+export function formatearMontoCuenta(valor, codigoMoneda = "ARS") {
+  return formatearMonedaCodigo(valor, codigoMoneda, { respetarPrivacidad: true });
+}
+
 let privacidadActiva = false;
 
 export function getPrivacidad() {

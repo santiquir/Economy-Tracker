@@ -76,7 +76,7 @@ export const api = {
   health: () => request("/health"),
 
   // Cuentas
-  listarCuentas: () => request("/cuentas/"),
+  listarCuentas: (params) => request("/cuentas/", { params }),
   crearCuenta: (payload) => request("/cuentas/", { method: "POST", body: payload }),
   actualizarCuenta: (id, payload) => request(`/cuentas/${id}`, { method: "PATCH", body: payload }),
   eliminarCuenta: (id) => request(`/cuentas/${id}`, { method: "DELETE" }),
@@ -107,7 +107,7 @@ export const api = {
   eliminarPresupuesto: (id) => request(`/presupuestos/${id}`, { method: "DELETE" }),
 
   // Reportes
-  patrimonio: () => request("/reportes/patrimonio"),
+  patrimonio: (params) => request("/reportes/patrimonio", { params }),
   flujo: (params) => request("/reportes/flujo", { params }),
   categoriasReporte: (params) => request("/reportes/categorias", { params }),
   evolucion: (params) => request("/reportes/evolucion", { params }),

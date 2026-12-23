@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     UniqueConstraint,
     CheckConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -22,11 +23,24 @@ class Cuenta(Base):
 
     __table_args__ = (
         CheckConstraint("saldo_actual >= 0", name="check_saldo_no_negativo"),
+        CheckConstraint(
+            "moneda IN ('ARS', 'USD', 'EUR', 'BRL', 'CLP', 'UYU')",
+            name="check_cuenta_moneda",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     nombre: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     tipo: Mapped[str] = mapped_column(String(50), nullable=False)  # Ej: "Efectivo", "Billetera Virtual", "Banco"
+    moneda: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="ARS", server_default="ARS"
+    )
+    referencia_cotizacion: Mapped[str | None] = mapped_column(
+        String(30), nullable=True, default=None
+    )
+    incluir_en_patrimonio: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("1")
+    )
     saldo_actual: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )

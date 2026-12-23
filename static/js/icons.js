@@ -61,4 +61,7 @@ export const ICONS = {
   refresh: svg(
     '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>'
   ),
+  exchange: svg(
+    '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>'
+  ),
 };

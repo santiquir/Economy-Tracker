@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
+from services import divisas as divisas_service
 from services import ia as ia_service
 from services import migraciones as migraciones_service
 from services import preferencias_ui as prefs_service
@@ -90,6 +91,9 @@ def _construir_respaldo_dict(
                 id=c.id,
                 nombre=c.nombre,
                 tipo=c.tipo,
+                moneda=c.moneda,  # type: ignore[arg-type]
+                referencia_cotizacion=c.referencia_cotizacion,  # type: ignore[arg-type]
+                incluir_en_patrimonio=bool(c.incluir_en_patrimonio),
                 saldo_actual=Decimal(str(c.saldo_actual)).quantize(CENTAVO),
             )
             for c in cuentas
@@ -183,7 +187,7 @@ def _construir_respaldo_dict(
     )
     metadata = schemas.MetadataRespaldo(
         formato="economytracker-backup",
-        version_esquema=2,
+        version_esquema=3,
         alembic_revision=migraciones_service.obtener_revision_actual(db.get_bind()),
         exportado_en=datetime.now(timezone.utc),
         incluye_configuracion_ia=cfg_ia_item is not None,
@@ -233,7 +237,7 @@ def validar_integridad_respaldo(
     checksum_esperado = calcular_checksum_datos(datos)
     checksum_recibido = meta.checksum_sha256.lower()
     if checksum_esperado != checksum_recibido:
-        # Compatibilidad con respaldos v1 (sin campos de ahorros y/o sin preferencias_ui.dashboard)
+        # Compatibilidad con respaldos v1/v2 (sin campos de ahorros, sin dashboard y/o sin campos multimoneda en cuentas)
         coincide_legacy = False
         es_v1_sin_ahorros = (
             meta.version_esquema == 1
@@ -245,30 +249,45 @@ def validar_integridad_respaldo(
             datos.preferencias_ui is not None
             and datos.preferencias_ui.dashboard == schemas.tablero_dashboard_por_defecto()
         )
-        variantes: list[tuple[bool, bool]] = []
-        if es_v1_sin_ahorros:
-            variantes.append((True, False))
-        if sin_dashboard_defecto:
-            variantes.append((False, True))
-        if es_v1_sin_ahorros and sin_dashboard_defecto:
-            variantes.append((True, True))
+        es_sin_multimoneda = meta.version_esquema in (1, 2) and all(
+            c.moneda == "ARS"
+            and c.referencia_cotizacion is None
+            and c.incluir_en_patrimonio is True
+            for c in datos.cuentas
+        )
+        opciones_ahorros = [False, True] if es_v1_sin_ahorros else [False]
+        opciones_dash = [False, True] if sin_dashboard_defecto else [False]
+        opciones_multi = [False, True] if es_sin_multimoneda else [False]
 
-        for quitar_ahorros, quitar_dashboard in variantes:
-            legacy_dump = datos.model_dump(mode="json")
-            if quitar_ahorros:
-                legacy_dump.pop("ahorros", None)
-                legacy_dump.pop("hitos_ahorro", None)
-                legacy_dump.pop("movimientos_ahorro", None)
-            if quitar_dashboard and legacy_dump.get("preferencias_ui") is not None:
-                legacy_dump["preferencias_ui"].pop("dashboard", None)
-            serializado_legacy = json.dumps(
-                legacy_dump,
-                ensure_ascii=False,
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode("utf-8")
-            if hashlib.sha256(serializado_legacy).hexdigest() == checksum_recibido:
-                coincide_legacy = True
+        for quitar_ahorros in opciones_ahorros:
+            for quitar_dashboard in opciones_dash:
+                for quitar_multi in opciones_multi:
+                    if not (quitar_ahorros or quitar_dashboard or quitar_multi):
+                        continue
+                    legacy_dump = datos.model_dump(mode="json")
+                    if quitar_ahorros:
+                        legacy_dump.pop("ahorros", None)
+                        legacy_dump.pop("hitos_ahorro", None)
+                        legacy_dump.pop("movimientos_ahorro", None)
+                    if quitar_dashboard and legacy_dump.get("preferencias_ui") is not None:
+                        legacy_dump["preferencias_ui"].pop("dashboard", None)
+                    if quitar_multi:
+                        for cta in legacy_dump.get("cuentas", []):
+                            cta.pop("moneda", None)
+                            cta.pop("referencia_cotizacion", None)
+                            cta.pop("incluir_en_patrimonio", None)
+                    serializado_legacy = json.dumps(
+                        legacy_dump,
+                        ensure_ascii=False,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    ).encode("utf-8")
+                    if hashlib.sha256(serializado_legacy).hexdigest() == checksum_recibido:
+                        coincide_legacy = True
+                        break
+                if coincide_legacy:
+                    break
+            if coincide_legacy:
                 break
 
         if not coincide_legacy:
@@ -363,6 +382,7 @@ def validar_integridad_respaldo(
                 ),
             )
 
+    cuentas_por_id = {c.id: c for c in datos.cuentas}
     for tr in datos.transferencias:
         if tr.cuenta_origen_id not in cuentas_ids:
             raise HTTPException(
@@ -378,6 +398,18 @@ def validar_integridad_respaldo(
                 detail=(
                     f"La transferencia {tr.id} referencia una cuenta de destino "
                     f"inexistente (ID {tr.cuenta_destino_id})."
+                ),
+            )
+        if (
+            cuentas_por_id[tr.cuenta_origen_id].moneda
+            != cuentas_por_id[tr.cuenta_destino_id].moneda
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"La transferencia {tr.id} conecta cuentas de distinta moneda "
+                    f"({cuentas_por_id[tr.cuenta_origen_id].moneda} vs "
+                    f"{cuentas_por_id[tr.cuenta_destino_id].moneda})."
                 ),
             )
 
@@ -401,18 +433,33 @@ def validar_integridad_respaldo(
                 ),
             )
 
+    cuentas_incluidas = [c for c in datos.cuentas if c.incluir_en_patrimonio]
+    vals_respaldo = divisas_service.valuar_coleccion_cuentas(
+        cuentas_incluidas, permitir_red=False
+    )
+    falta_cotizacion_extranjera = any(
+        c.moneda != "ARS"
+        and c.saldo_actual > Decimal("0.00")
+        and vals_respaldo.get(c.id, (None, None, "sin_datos"))[1] is None
+        for c in cuentas_incluidas
+    )
     patrimonio_total = sum(
-        (c.saldo_actual for c in datos.cuentas), Decimal("0.00")
+        (
+            vals_respaldo[c.id][1]
+            for c in cuentas_incluidas
+            if vals_respaldo.get(c.id, (None, None, "sin_datos"))[1] is not None
+        ),
+        Decimal("0.00"),
     ).quantize(CENTAVO)
     total_ahorrado = sum(
         (a.monto_actual for a in datos.ahorros), Decimal("0.00")
     ).quantize(CENTAVO)
-    if total_ahorrado > patrimonio_total:
+    if not falta_cotizacion_extranjera and total_ahorrado > patrimonio_total:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
                 "El total ahorrado en el respaldo supera el patrimonio total "
-                "de las cuentas."
+                "de las cuentas incluidas."
             ),
         )
 
@@ -545,11 +592,17 @@ def importar_respaldo_cuenta(
                 db.flush()
 
                 for c in datos.cuentas:
+                    moneda_norm, ref_norm = schemas.normalizar_moneda_y_referencia(
+                        c.moneda, c.referencia_cotizacion
+                    )
                     db.add(
                         models.Cuenta(
                             id=c.id,
                             nombre=c.nombre,
                             tipo=c.tipo,
+                            moneda=moneda_norm,
+                            referencia_cotizacion=ref_norm,
+                            incluir_en_patrimonio=bool(c.incluir_en_patrimonio),
                             saldo_actual=c.saldo_actual,
                         )
                     )

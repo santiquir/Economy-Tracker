@@ -1,17 +1,203 @@
 // static/js/views/cuentas_categorias.js
 import { api } from "/static/js/api.js";
 import { colorPorIndice, renderGraficoDona } from "/static/js/charts.js";
-import { escapeHtml, formatearMoneda, formatearMonedaCorta, formatearPorcentaje } from "/static/js/format.js";
+import {
+  escapeHtml,
+  etiquetaReferenciaCotizacion,
+  formatearMoneda,
+  formatearMonedaCorta,
+  formatearMontoCuenta,
+  formatearPorcentaje,
+} from "/static/js/format.js";
+import { ICONS } from "/static/js/icons.js";
+
+const cuentasVistasEnArs = new Set();
+let verTodasEnArs = false;
 
 export async function renderCuentasCategorias(container, ctx) {
   const { state } = ctx;
-  let pat = { patrimonio_total: "0.00", cuentas: [], por_tipo: [] };
+  let pat = {
+    patrimonio_total: "0.00",
+    cantidad_cuentas: 0,
+    cantidad_cuentas_incluidas: 0,
+    cantidad_cuentas_excluidas: 0,
+    total_excluido_ars: "0.00",
+    cotizacion_pendiente: false,
+    cuentas: [],
+    por_tipo: [],
+  };
 
   try {
     pat = await api.patrimonio();
   } catch (err) {
     ctx.toast(err.message, "error");
   }
+
+  const hayExtranjeras = pat.cuentas.some((c) => (c.moneda || "ARS") !== "ARS");
+
+  const renderListaCuentas = () => {
+    const listaEl = container.querySelector("#lista-cuentas-patrimonio");
+    if (!listaEl) return;
+
+    if (pat.cuentas.length === 0) {
+      listaEl.innerHTML = `<div class="empty-state">Todavía no creaste cuentas. Creá la primera para empezar.</div>`;
+      return;
+    }
+
+    listaEl.innerHTML = pat.cuentas
+      .map((c) => {
+        const moneda = (c.moneda || "ARS").toUpperCase();
+        const esExtranjera = moneda !== "ARS";
+        const excluida = c.incluir_en_patrimonio === false;
+        const mostrarEnArs = esExtranjera && (verTodasEnArs || cuentasVistasEnArs.has(c.id));
+        const tieneEqArs = c.saldo_equivalente_ars !== null && c.saldo_equivalente_ars !== undefined;
+        const refLabel = etiquetaReferenciaCotizacion(moneda, c.referencia_cotizacion);
+
+        let saldoHtml = `<strong class="monto">${escapeHtml(formatearMontoCuenta(c.saldo_actual, moneda))}</strong>`;
+        let metaFxHtml = "";
+        if (mostrarEnArs) {
+          if (tieneEqArs) {
+            saldoHtml = `<strong class="monto">≈ ${escapeHtml(formatearMontoCuenta(c.saldo_equivalente_ars, "ARS"))}</strong>`;
+            metaFxHtml = `<div class="card-subtitle">Original: ${escapeHtml(formatearMontoCuenta(c.saldo_actual, moneda))} · 1 ${escapeHtml(moneda)} = ${escapeHtml(formatearMontoCuenta(c.tasa_ars, "ARS"))}</div>`;
+          } else {
+            saldoHtml = `<strong class="monto">${escapeHtml(formatearMontoCuenta(c.saldo_actual, moneda))}</strong>`;
+            metaFxHtml = `<div class="card-subtitle">Sin cotización ARS guardada</div>`;
+          }
+        }
+
+        const badgeMoneda = esExtranjera
+          ? `<span class="account-currency-pill">${escapeHtml(moneda)} · ${escapeHtml(refLabel)}</span>`
+          : "";
+        const badgeExcluida = excluida
+          ? `<span class="account-excluded-badge">Excluida del total</span>`
+          : "";
+
+        return `
+          <div class="list-item account-item ${excluida ? "is-excluded" : ""}">
+            <div style="min-width:0;">
+              <div class="account-name-row">
+                <strong>${escapeHtml(c.nombre)}</strong>
+                ${badgeMoneda}
+                ${badgeExcluida}
+              </div>
+              <div class="card-subtitle">
+                ${escapeHtml(c.tipo)}${excluida ? "" : ` · ${escapeHtml(formatearPorcentaje(c.porcentaje_total))} del total`}
+              </div>
+              ${metaFxHtml}
+            </div>
+            <div class="account-item-right">
+              ${saldoHtml}
+              <div class="row-actions">
+                ${
+                  esExtranjera
+                    ? `<button type="button" class="btn btn-ghost btn-sm btn-ars-toggle ${mostrarEnArs ? "is-active" : ""}" data-toggle-ars="${c.id}" title="Alternar vista en pesos argentinos">
+                        ${ICONS.exchange}
+                        <span>${mostrarEnArs ? `Ver en ${escapeHtml(moneda)}` : "Ver en ARS"}</span>
+                      </button>`
+                    : ""
+                }
+                <button type="button" class="btn btn-secondary btn-sm" data-edit-cta="${c.id}">Editar</button>
+                <button type="button" class="btn btn-danger btn-sm" data-del-cta="${c.id}">Eliminar</button>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    listaEl.querySelectorAll("[data-toggle-ars]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.toggleArs);
+        const cta = pat.cuentas.find((c) => c.id === id);
+        if (!cta) return;
+        const estabaActiva = verTodasEnArs || cuentasVistasEnArs.has(id);
+        if (verTodasEnArs) {
+          verTodasEnArs = false;
+          pat.cuentas
+            .filter((c) => (c.moneda || "ARS") !== "ARS" && c.id !== id)
+            .forEach((c) => cuentasVistasEnArs.add(c.id));
+          cuentasVistasEnArs.delete(id);
+          actualizarBtnTodasArs();
+        } else if (estabaActiva) {
+          cuentasVistasEnArs.delete(id);
+        } else {
+          cuentasVistasEnArs.add(id);
+          if (cta.saldo_equivalente_ars === null || cta.saldo_equivalente_ars === undefined) {
+            await refrescarCotizacionesPatrimonio();
+          }
+        }
+        renderListaCuentas();
+      });
+    });
+
+    listaEl.querySelectorAll("[data-edit-cta]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.dataset.editCta);
+        const cta = pat.cuentas.find((c) => c.id === id) || state.cuentas.find((c) => c.id === id);
+        if (!cta) return;
+        ctx.abrirModalEditarCuenta(cta);
+      });
+    });
+
+    listaEl.querySelectorAll("[data-del-cta]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.dataset.delCta);
+        const cta = pat.cuentas.find((c) => c.id === id) || state.cuentas.find((c) => c.id === id);
+        if (!cta) return;
+        ctx.openModal({
+          title: `Eliminar Cuenta`,
+          html: `
+            <p>¿Confirmás eliminar la cuenta <strong>${escapeHtml(cta.nombre)}</strong>?</p>
+            <p class="card-subtitle">Si la cuenta tiene transacciones o transferencias registradas, el sistema impedirá borrarla para proteger el historial.</p>
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" id="btn-cancel-dc">Cancelar</button>
+              <button type="button" class="btn btn-danger" id="btn-confirm-dc">Eliminar</button>
+            </div>
+          `,
+          onMount: (bodyEl) => {
+            bodyEl.querySelector("#btn-cancel-dc").addEventListener("click", ctx.closeModal);
+            bodyEl.querySelector("#btn-confirm-dc").addEventListener("click", async () => {
+              try {
+                await api.eliminarCuenta(cta.id);
+                ctx.closeModal();
+                ctx.toast("Cuenta eliminada.", "success");
+                await ctx.refreshAll();
+              } catch (err) {
+                ctx.toast(err.message, "error");
+              }
+            });
+          },
+        });
+      });
+    });
+  };
+
+  const refrescarCotizacionesPatrimonio = async () => {
+    try {
+      pat = await api.patrimonio({ forzar_cotizacion: true });
+      const subPat = container.querySelector("#cuentas-patrimonio-sub");
+      if (subPat) {
+        subPat.innerHTML = construirSubtituloPatrimonio(pat);
+      }
+    } catch {
+      ctx.toast("No se pudo actualizar la cotización ARS ahora.", "warn");
+    }
+  };
+
+  const construirSubtituloPatrimonio = (p) => {
+    const exc = Number(p.cantidad_cuentas_excluidas || 0);
+    const notaExc = exc > 0 ? ` · ${exc} ${exc === 1 ? "excluida" : "excluidas"} del total` : "";
+    const notaPend = p.cotizacion_pendiente ? ` · cotización ARS pendiente` : "";
+    return `Patrimonio total: <strong class="monto">${escapeHtml(formatearMoneda(p.patrimonio_total))}</strong>${escapeHtml(notaExc)}${escapeHtml(notaPend)}`;
+  };
+
+  const actualizarBtnTodasArs = () => {
+    const btn = container.querySelector("#btn-ver-todas-ars");
+    if (!btn) return;
+    btn.classList.toggle("is-active", verTodasEnArs);
+    const span = btn.querySelector("span");
+    if (span) span.textContent = verTodasEnArs ? "Moneda original" : "Ver todas en ARS";
+  };
 
   container.innerHTML = `
     <div class="grid-2">
@@ -20,38 +206,24 @@ export async function renderCuentasCategorias(container, ctx) {
         <div class="card-header">
           <div>
             <h2 class="card-title">Cuentas</h2>
-            <span class="card-subtitle">Patrimonio total: <strong class="monto">${escapeHtml(formatearMoneda(pat.patrimonio_total))}</strong></span>
+            <span class="card-subtitle" id="cuentas-patrimonio-sub">${construirSubtituloPatrimonio(pat)}</span>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-nueva-cuenta">+ Nueva Cuenta</button>
+          <div class="row-actions">
+            ${
+              hayExtranjeras
+                ? `<button type="button" class="btn btn-secondary btn-sm btn-ars-toggle ${verTodasEnArs ? "is-active" : ""}" id="btn-ver-todas-ars">
+                    ${ICONS.exchange}
+                    <span>${verTodasEnArs ? "Moneda original" : "Ver todas en ARS"}</span>
+                  </button>`
+                : ""
+            }
+            <button type="button" class="btn btn-primary btn-sm" id="btn-nueva-cuenta">+ Nueva Cuenta</button>
+          </div>
         </div>
 
         <div id="patrimonio-tipo-chart" style="margin-bottom:16px;"></div>
 
-        <div class="stack-list">
-          ${
-            pat.cuentas.length === 0
-              ? `<div class="empty-state">Todavía no creaste cuentas. Creá la primera para empezar.</div>`
-              : pat.cuentas
-                  .map(
-                    (c) => `
-                  <div class="list-item account-item">
-                    <div>
-                      <strong>${escapeHtml(c.nombre)}</strong>
-                      <div class="card-subtitle">${escapeHtml(c.tipo)} · ${escapeHtml(formatearPorcentaje(c.porcentaje_total))} del total</div>
-                    </div>
-                    <div class="account-item-right">
-                      <strong class="monto">${escapeHtml(formatearMoneda(c.saldo_actual))}</strong>
-                      <div class="row-actions">
-                        <button type="button" class="btn btn-secondary btn-sm" data-edit-cta="${c.id}">Editar</button>
-                        <button type="button" class="btn btn-danger btn-sm" data-del-cta="${c.id}">Eliminar</button>
-                      </div>
-                    </div>
-                  </div>
-                `
-                  )
-                  .join("")
-          }
-        </div>
+        <div id="lista-cuentas-patrimonio" class="stack-list"></div>
       </section>
 
       <!-- Sección Categorías -->
@@ -78,7 +250,7 @@ export async function renderCuentasCategorias(container, ctx) {
     </div>
   `;
 
-  // Gráfico dona de patrimonio por tipo
+  // Gráfico dona de patrimonio por tipo (solo cuentas incluidas en patrimonio, en ARS)
   const chartBox = container.querySelector("#patrimonio-tipo-chart");
   renderGraficoDona(
     chartBox,
@@ -92,90 +264,22 @@ export async function renderCuentasCategorias(container, ctx) {
     formatearMoneda
   );
 
-  // Botones Cuentas
+  renderListaCuentas();
+
   container.querySelector("#btn-nueva-cuenta").addEventListener("click", () => ctx.abrirModalNuevaCuenta());
-
-  container.querySelectorAll("[data-edit-cta]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = Number(btn.dataset.editCta);
-      const cta = state.cuentas.find((c) => c.id === id);
-      if (!cta) return;
-      ctx.openModal({
-        title: `Editar Cuenta: ${cta.nombre}`,
-        html: `
-          <form id="form-edit-cta" class="form-grid">
-            <div class="form-field full">
-              <label for="ec-nombre">Nombre</label>
-              <input id="ec-nombre" type="text" maxlength="100" class="input" value="${escapeHtml(cta.nombre)}" required>
-            </div>
-            <div class="form-field full">
-              <label for="ec-tipo">Tipo</label>
-              <input id="ec-tipo" type="text" maxlength="50" list="tipos-cuenta-list" class="input" value="${escapeHtml(cta.tipo)}" required>
-              <datalist id="tipos-cuenta-list">
-                <option value="Banco">
-                <option value="Billetera Virtual">
-                <option value="Efectivo">
-                <option value="Inversión">
-              </datalist>
-            </div>
-            <p class="form-field full card-subtitle">Para mantener la trazabilidad contable, el saldo actual (${escapeHtml(formatearMoneda(cta.saldo_actual))}) se modifica registrando transacciones o transferencias.</p>
-            <div class="form-field full form-actions">
-              <button type="button" class="btn btn-secondary" id="btn-cancel-ec">Cancelar</button>
-              <button type="submit" class="btn btn-primary">Guardar</button>
-            </div>
-          </form>
-        `,
-        onMount: (bodyEl) => {
-          bodyEl.querySelector("#btn-cancel-ec").addEventListener("click", ctx.closeModal);
-          bodyEl.querySelector("#form-edit-cta").addEventListener("submit", async (e) => {
-            e.preventDefault();
-            try {
-              await api.actualizarCuenta(cta.id, {
-                nombre: bodyEl.querySelector("#ec-nombre").value.trim(),
-                tipo: bodyEl.querySelector("#ec-tipo").value.trim(),
-              });
-              ctx.closeModal();
-              ctx.toast("Cuenta actualizada.", "success");
-              await ctx.refreshAll();
-            } catch (err) {
-              ctx.toast(err.message, "error");
-            }
-          });
-        },
-      });
-    });
-  });
-
-  container.querySelectorAll("[data-del-cta]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = Number(btn.dataset.delCta);
-      const cta = state.cuentas.find((c) => c.id === id);
-      if (!cta) return;
-      ctx.openModal({
-        title: `Eliminar Cuenta`,
-        html: `
-          <p>¿Confirmás eliminar la cuenta <strong>${escapeHtml(cta.nombre)}</strong>?</p>
-          <p class="card-subtitle">Si la cuenta tiene transacciones o transferencias registradas, el sistema impedirá borrarla para proteger el historial.</p>
-          <div class="form-actions">
-            <button type="button" class="btn btn-secondary" id="btn-cancel-dc">Cancelar</button>
-            <button type="button" class="btn btn-danger" id="btn-confirm-dc">Eliminar</button>
-          </div>
-        `,
-        onMount: (bodyEl) => {
-          bodyEl.querySelector("#btn-cancel-dc").addEventListener("click", ctx.closeModal);
-          bodyEl.querySelector("#btn-confirm-dc").addEventListener("click", async () => {
-            try {
-              await api.eliminarCuenta(cta.id);
-              ctx.closeModal();
-              ctx.toast("Cuenta eliminada.", "success");
-              await ctx.refreshAll();
-            } catch (err) {
-              ctx.toast(err.message, "error");
-            }
-          });
-        },
-      });
-    });
+  container.querySelector("#btn-ver-todas-ars")?.addEventListener("click", async () => {
+    verTodasEnArs = !verTodasEnArs;
+    if (!verTodasEnArs) {
+      cuentasVistasEnArs.clear();
+    } else if (
+      pat.cuentas.some(
+        (c) => (c.moneda || "ARS") !== "ARS" && (c.saldo_equivalente_ars === null || c.saldo_equivalente_ars === undefined)
+      )
+    ) {
+      await refrescarCotizacionesPatrimonio();
+    }
+    actualizarBtnTodasArs();
+    renderListaCuentas();
   });
 
   // Categorías
